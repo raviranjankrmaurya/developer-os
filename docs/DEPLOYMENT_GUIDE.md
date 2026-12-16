@@ -142,6 +142,18 @@ Multipart limits are set in `application.yml` (`max-file-size: 5MB`, `max-reques
 service enforces the same cap independently, so raising the framework limit does not raise the
 product limit.
 
+## 4f. Billing
+
+| Variable | Purpose |
+|---|---|
+| `APP_BILLING_WEBHOOK_SECRET` | **Required** for any webhook to be accepted. Without it every callback is refused |
+| `APP_BILLING_SANDBOX_CONFIRM` | Development only. Hard-disabled in the `prod` profile |
+
+The only provider implemented is the sandbox: it hands back a local checkout URL and verifies
+webhooks with an HMAC of the raw body. No money can move until a real provider bean is registered.
+When it is, point the provider's webhook at
+`https://<api-host>/api/public/billing/webhook/<provider-name>` and set the same secret.
+
 ## 5. Health, readiness, liveness
 
 Spring Actuator is present. In `prod` only `health` is exposed, with details hidden, and probes are

@@ -243,7 +243,41 @@ Deferred to Phase 6+, deliberately:
 3. Media: S3-compatible storage or Cloudinary, signed uploads, type/size validation, thumbnail
    generation, ownership checks on delete, CDN delivery.
 
-## Phase 6 — Billing and entitlements  (~3–4 weeks)
+## Phase 6 — Billing and entitlements  — DONE on `feature/phase6-billing`
+
+The entitlement rule from the specification is now the code's rule: a one-time purchase grants
+permanent access (`entitlements.expires_at IS NULL`), a subscription grants access until its period
+end, and expiry revokes access **without touching the user's content**.
+
+| # | Item |
+|---|---|
+| 1 | `subscription_plans`, `subscriptions`, `transactions`, `template_purchases`, `entitlements` — V13, plus a default `pro` plan inserted at startup for Hibernate-managed schemas |
+| 2 | `PaymentProvider` port with a working **sandbox** implementation: local checkout URL and HMAC-SHA256 webhook verification. A real provider (Razorpay) is another bean, not a rewrite |
+| 3 | `POST /api/v1/me/billing/templates/{slug}/checkout`, `/subscription/checkout`, `/subscription/cancel`, `GET /api/v1/me/billing` |
+| 4 | `POST /api/public/billing/webhook/{provider}` — the signature is the authentication; nothing is applied unless it verifies |
+| 5 | `TemplateAccessPolicy` is the one place that answers "may this user use this template", and `PUT /api/v1/me/template` returns **402** when a paid template is not entitled |
+| 6 | Cancelling runs to the end of the paid period; a purchase survives a subscription ending |
+| 7 | `/dashboard/billing` (subscription, purchases, access, transactions) and a sandbox checkout page so the flow can be completed without a provider |
+
+Two design points worth knowing:
+
+- **Idempotency is scoped to the payment event, not the transaction.** One transaction carries
+  several lifecycle events (captured, cancelled, expired), so only a repeated *payment* is a
+  duplicate. Getting this wrong was a real bug found by the expiry test: the expiry event was being
+  swallowed by the payment's "already paid" guard.
+- **The picker respects entitlements.** A paid template the owner already has access to shows "Use
+  this template", not "Buy" — otherwise the UI invites a purchase the API would refuse.
+
+Deferred, deliberately:
+
+- **Coupons** (§18 lists them in the admin panel). The tables are not created yet; adding an unused
+  table is worse than adding it with the redemption flow.
+- Refunds and chargebacks: `transactions.status` has `REFUNDED`, nothing sets it yet.
+- An admin billing screen: the platform operator cannot yet see other users' transactions.
+- A real provider. The sandbox is a working implementation of the contract, clearly labelled in the
+  UI, but no money can move until a provider bean is added and `APP_BILLING_WEBHOOK_SECRET` is set.
+
+## Phase 6 (original estimate)
 
 1. `subscription_plans`, `subscriptions`, `transactions`, `template_purchases`, `entitlements`,
    `coupons`.

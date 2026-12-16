@@ -139,6 +139,20 @@ insecure.
   nothing beyond the image.
 - **Deletion is owner-scoped**: another user's asset id is a 404, exactly like a missing one.
 
+## 3f. What Phase 6 added
+
+- **A payment is only ever applied by a verified webhook.** A frontend success redirect grants
+  nothing; the transaction stays `PENDING` until the provider's signed callback arrives.
+- **The webhook is the authentication.** `POST /api/public/billing/webhook/{provider}` is public by
+  necessity, so the HMAC over the raw body is checked before any state changes, compared in constant
+  time. An unsigned or badly signed call is a 400 and changes nothing.
+- **Idempotency per payment event.** `transactions.provider_ref` is unique and a repeated
+  `payment.captured` returns early, so a redelivered webhook cannot grant a second entitlement.
+- **Entitlements are checked on the write, not in the UI.** `PUT /api/v1/me/template` returns 402
+  for an unentitled paid template; the picker hiding the button is a convenience, not the control.
+- **The sandbox confirmation endpoint is development-only.** It signs its own webhook, so it is
+  disabled by default and hard-disabled in the `prod` profile.
+
 ## 4a. Known weakness introduced by the dashboard (Phase 3B)
 
 The dashboard stores the access and refresh tokens in `localStorage`, because the API

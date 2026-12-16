@@ -114,6 +114,25 @@ render an empty template picker.
 Media rows hold metadata only; the bytes live in storage. Deleting an asset is a soft delete plus
 an immediate file removal, so the audit trail survives while the file is gone.
 
+## 2d. Landed in V13 (Phase 6)
+
+```
+subscription_plans(id, code UNIQUE, price_cents, billing_interval, period_days, active, …)
+subscriptions(id, user_id, plan_id, status, provider, provider_ref, current_period_end,
+              cancelled_at, …)
+transactions(id, user_id, kind, status, provider, provider_ref UNIQUE, amount_cents, currency,
+             template_slug, plan_code, …)
+template_purchases(id, user_id, template_id, transaction_id, …)   UNIQUE (user_id, template_id)
+entitlements(id, user_id, template_id, source, expires_at, …)
+```
+
+The entitlement rule lives in one column: `expires_at IS NULL` means permanent, which is exactly
+what a purchase grants. `transactions.provider_ref` is unique, which is what makes a repeated
+webhook harmless.
+
+`billing_interval` is named explicitly because `interval` is a reserved word in H2 and a type name
+in PostgreSQL — the first test run failed on the generated DDL, not on the logic.
+
 ## 3. Target schema (Phase 3+)
 
 New tables:

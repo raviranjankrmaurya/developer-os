@@ -136,6 +136,21 @@ preview response is explicitly `no-store`.
 Uploads accept PNG, JPEG and WebP up to 5 MB, decided by the file's magic bytes and confirmed by
 decoding it. An unknown template slug is a 400, not a silent fallback.
 
+## 3d. Billing (Phase 6)
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/api/public/billing/plans` | public |
+| POST | `/api/public/billing/webhook/{provider}` | public; authenticated by the `X-Signature` HMAC |
+| GET | `/api/v1/me/billing` | authenticated — subscription, purchases, entitlements, transactions |
+| POST | `/api/v1/me/billing/templates/{slug}/checkout` | authenticated |
+| POST | `/api/v1/me/billing/subscription/checkout` | authenticated, body `{ "planCode": "pro" }` |
+| POST | `/api/v1/me/billing/subscription/cancel` | authenticated |
+| POST | `/api/v1/me/billing/sandbox/confirm/{providerRef}` | authenticated; **development only** |
+
+`PUT /api/v1/me/template` answers **402 Payment Required** when the template is paid and the caller
+has no live entitlement.
+
 ## 4. Admin endpoints (`/api/admin/**`)
 
 | Area | Endpoints |
