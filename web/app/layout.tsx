@@ -3,9 +3,9 @@ import { AuthProvider } from '@/lib/auth';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Raviranjan.OS — your professional identity, published',
+  title: 'Developer.OS — your developer identity, beautifully built',
   description:
-    'Build, manage and publish a professional portfolio from one dashboard. Every creator gets their own digital identity.',
+    'Build, customise and publish a professional developer portfolio from one workspace: projects, skills, experience, achievements, writing and research.',
   // Public pages must be indexable; the private ones opt out below and in robots.txt.
   robots: { index: true, follow: true }
 };
