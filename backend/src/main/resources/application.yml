@@ -59,6 +59,11 @@ spring:
 app:
   # Portfolio-owner accounts. Verification and reset links are written to the log by the default
   # EmailSender until a mail provider is configured.
+  ai:
+    # Per-owner quota for the AI Studio, counted over a rolling 24 hours.
+    daily-limit: ${APP_AI_DAILY_LIMIT:20}
+    # Cost tracking is off until a rate is configured; 0 means "unknown", not "free".
+    cost-micros-per-1k-chars: ${APP_AI_COST_MICROS_PER_1K_CHARS:0}
   billing:
     # HMAC secret for provider webhooks. Required for any webhook to be accepted.
     webhook-secret: ${APP_BILLING_WEBHOOK_SECRET:}
