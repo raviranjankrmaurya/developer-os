@@ -5,6 +5,9 @@ app:
 
   auth:
     expose-tokens-in-response: ${APP_AUTH_EXPOSE_TOKENS:true}
+  billing:
+    # Development only: lets the sandbox checkout be completed without a payment provider.
+    sandbox-confirm-enabled: ${APP_BILLING_SANDBOX_CONFIRM:true}
 
 spring:
   flyway:

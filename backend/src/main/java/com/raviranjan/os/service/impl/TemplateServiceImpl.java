@@ -5,9 +5,11 @@ import com.raviranjan.os.domain.entity.UserTemplatePreference;
 import com.raviranjan.os.domain.enums.TemplateStatus;
 import com.raviranjan.os.dto.portfolio.TemplateDto;
 import com.raviranjan.os.exception.BadRequestException;
+import com.raviranjan.os.exception.PaymentRequiredException;
 import com.raviranjan.os.repository.PortfolioTemplateRepository;
 import com.raviranjan.os.repository.UserTemplatePreferenceRepository;
 import com.raviranjan.os.service.TemplateCatalog;
+import com.raviranjan.os.service.TemplateAccessPolicy;
 import com.raviranjan.os.service.TemplateRegistry;
 import com.raviranjan.os.service.TemplateService;
 import org.slf4j.Logger;
@@ -28,13 +30,16 @@ public class TemplateServiceImpl implements TemplateService {
     private final PortfolioTemplateRepository templateRepository;
     private final UserTemplatePreferenceRepository preferenceRepository;
     private final TemplateRegistry registry;
+    private final TemplateAccessPolicy accessPolicy;
 
     public TemplateServiceImpl(PortfolioTemplateRepository templateRepository,
                                UserTemplatePreferenceRepository preferenceRepository,
-                               TemplateRegistry registry) {
+                               TemplateRegistry registry,
+                               TemplateAccessPolicy accessPolicy) {
         this.templateRepository = templateRepository;
         this.preferenceRepository = preferenceRepository;
         this.registry = registry;
+        this.accessPolicy = accessPolicy;
     }
 
     /**
@@ -92,6 +97,9 @@ public class TemplateServiceImpl implements TemplateService {
         PortfolioTemplate template = templateRepository.findBySlug(requested)
                 .filter(t -> t.getStatus() == TemplateStatus.PUBLISHED)
                 .orElseThrow(() -> new BadRequestException("That template is not available"));
+        if (!accessPolicy.canUse(ownerId, template)) {
+            throw new PaymentRequiredException("This template needs to be purchased before you can use it");
+        }
 
         UserTemplatePreference preference = preferenceRepository.findByUserId(ownerId)
                 .orElseGet(() -> {

@@ -25,5 +25,7 @@ public class TemplateDto {
     public String getDescription() { return description; }
     public String getCategory() { return category; }
     public int getPriceCents() { return priceCents; }
+
+    public boolean isPaid() { return priceCents > 0; }
     public int getVersion() { return version; }
 }

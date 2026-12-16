@@ -3,6 +3,9 @@
 app:
   security:
     allow-default-jwt-secret: false
+  billing:
+    # Never enabled in production: a payment must come from the provider's signed webhook.
+    sandbox-confirm-enabled: false
 
 spring:
   datasource:

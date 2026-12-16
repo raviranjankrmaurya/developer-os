@@ -59,6 +59,9 @@ spring:
 app:
   # Portfolio-owner accounts. Verification and reset links are written to the log by the default
   # EmailSender until a mail provider is configured.
+  billing:
+    # HMAC secret for provider webhooks. Required for any webhook to be accepted.
+    webhook-secret: ${APP_BILLING_WEBHOOK_SECRET:}
   media:
     # Local storage is the default so uploads work with no external account. A multi-instance
     # deployment must use object storage (see docs/DEPLOYMENT_GUIDE.md).

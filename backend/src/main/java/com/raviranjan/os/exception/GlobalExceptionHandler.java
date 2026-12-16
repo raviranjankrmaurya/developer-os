@@ -74,6 +74,19 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, HttpStatus.UNAUTHORIZED);
     }
 
+    /** An action that needs an entitlement the caller does not hold. */
+    @ExceptionHandler(PaymentRequiredException.class)
+    public ResponseEntity<ErrorResponse> handlePaymentRequired(
+            PaymentRequiredException ex, HttpServletRequest request) {
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.PAYMENT_REQUIRED.value(),
+                "Payment Required",
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+        return new ResponseEntity<>(error, HttpStatus.PAYMENT_REQUIRED);
+    }
+
     /** A row owned by somebody else is reported as not found, never as forbidden. */
     @ExceptionHandler(OwnershipGuard.ForbiddenOwnershipException.class)
     public ResponseEntity<ErrorResponse> handleForeignOwnership(
