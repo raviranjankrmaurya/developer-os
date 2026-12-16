@@ -1,0 +1,121 @@
+# Implementation Plan — Raviranjan.OS
+
+Derived from the Phase 0 audit (PRODUCT_ARCHITECTURE.md) and the master specification.
+Order is dependency-driven: nothing in a later phase is built on an unproven earlier one.
+
+Effort is indicative engineering effort, not calendar time.
+
+## Phase 0 — Repository audit  — DONE
+
+Delivered: this plan plus PRODUCT_ARCHITECTURE, DATABASE_ARCHITECTURE, SECURITY_ARCHITECTURE,
+API_REFERENCE, DESIGN_SYSTEM and DEPLOYMENT_GUIDE.
+
+Method: shallow clone, full read of security/config/entity/controller layers, endpoint extraction
+(95 handler methods), then a real toolchain — JDK 21 + Maven 3.9.9 — to compile and test.
+
+Baseline measured **before** any change: `mvn compile` succeeds (252 files); `mvn test` runs 53
+tests with **1 failure and 8 errors**. The failure was `ContactIntelligenceAndRateLimitTest`
+asserting `@PreAuthorize` on CRM admin endpoints (absent). The 8 errors were `@WebMvcTest` slice
+failures: the slices need `@MockBean GfgProvider` (added to the controller since the tests were
+written) and leak a JPA `entityManagerFactory` requirement into the web slice.
+
+## Phase 1 — Security baseline  — DONE on `feature/phase1-security-baseline`
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Hardcoded master password `Admin@123456` in the login path | Fixed |
+| 2 | Username alias that maps `raviranjan`/`raviranjankr` to the first admin row | Fixed |
+| 3 | Admin account auto-created on login when those credentials are entered | Fixed |
+| 4 | Startup seeding of a known administrator password, and password re-hashing of live accounts | Fixed |
+| 5 | Personal e-mail/mobile hardcoded as entity defaults, DDL defaults and auth fallbacks | Fixed |
+| 6 | OTP code written to the audit log in clear text | Fixed |
+| 7 | JWT: public default signing key only logged, never refused | Fixed — startup now fails outside `dev` |
+| 8 | CORS: property name mismatch meant the configured origins were never applied (`app.cors.*` vs `app.security.cors.*`), so `*` was always in effect | Fixed |
+| 9 | Admin authorization kill-switch (`APP_SECURITY_ENFORCE_ADMIN_AUTH=false`) | Removed |
+| 10 | `anyRequest().permitAll()` catch-all | Replaced with `authenticated()` (deny by default) |
+| 11 | `POST /api/activity/sync` publicly triggerable | Now admin-only |
+| 12 | `/api/v1/auth/me`, `/change-password` reachable without a token | Now require authentication |
+| 13 | CRM admin endpoints had no method-level authorization | `@PreAuthorize` added |
+| 14 | Duplicate Flyway `V5` (two files) | Renumbered to V1–V8 |
+| 15 | Database fallback silently switched to a local container | Fails fast outside `dev` |
+| 16 | Suspended administrator silently reactivated on login | Fixed |
+
+Verification: `mvn compile` clean; `mvn test` → **61 tests, 0 failures**, 8 pre-existing slice
+errors unchanged; 8 new tests prove the JWT fail-fast rules and the live filter chain
+(anonymous access to unlisted paths, admin API, sync trigger and the old master password all 401).
+
+Not verified in the sandbox: Flyway SQL was never executed (no PostgreSQL server available), and
+no browser/UI testing was done.
+
+## Phase 2 — Multi-user foundation  (~3–4 weeks)
+
+Blocking decisions to settle first: e-mail verification provider (Resend is in the spec),
+username policy and reserved-word list, and whether `AdminUser` is migrated into `users` or kept
+as a separate operator table.
+
+1. `users` table: id, email (unique, citext), username (unique, case-insensitive), password_hash,
+   status, email_verified_at, created_at, deleted_at. Keep `AdminUser` as an operator record and
+   link it, so the existing admin login keeps working during migration.
+2. `roles` / `permissions` / `user_roles` already exist — extend to `USER` and `STAFF`; add
+   permission checks (`@PreAuthorize("hasPermission(...)")`), not role string checks, for anything
+   the spec calls out as staff-scoped.
+3. Registration, e-mail verification, login, refresh rotation, forgot/reset, change password,
+   session list and revoke, account deletion (soft, with a hard-delete job).
+4. Ownership: add `user_id` to every content table, backfill the existing rows to the owner
+   account, then make it `NOT NULL`. This is the migration that must be rehearsed on a copy.
+5. A `TenantGuard`/`OwnershipGuard` in the service layer that resolves the caller from
+   `SecurityContextHolder` — never from a request parameter. Add a repository-level convention:
+   every finder takes the owner id.
+6. Cross-user tests as specified (A cannot read/edit/delete B's data, cannot reach B's dashboard).
+
+## Phase 3 — Frontend migration and user dashboard  (~4–6 weeks)
+
+1. Next.js App Router + TypeScript in `frontend/`, reusing `design-system.css` tokens as the
+   base layer. Port `index.html` to the first template component so the original design is
+   preserved exactly (spec: it is the reference baseline).
+2. Dashboard shell (sidebar/topbar per spec §8) with real data only. Every metric must be wired
+   to an endpoint or shown as "not available" — no placeholder numbers.
+3. CRUD screens for profile, projects, experience, education, skills, achievements,
+   certifications, social links, with drag-and-drop ordering and draft/publish state.
+4. Media library UI on top of the storage service from Phase 5.
+
+## Phase 4 — Public portfolio engine  (~2–3 weeks)
+
+1. `/u/{username}` SSR route, draft preview with signed preview tokens, publish/unpublish
+   transactions with audit entries.
+2. Per-portfolio metadata, Open Graph images, canonical URLs, JSON-LD, sitemap generation,
+   `noindex` for unpublished portfolios.
+3. Redis + CDN caching with per-user keys and invalidation on publish.
+
+## Phase 5 — Templates and media  (~2–3 weeks)
+
+1. Template registry as trusted application components (no user-supplied JS, per spec).
+2. Template versions, compatibility flags, preview, pricing metadata.
+3. Media: S3-compatible storage or Cloudinary, signed uploads, type/size validation, thumbnail
+   generation, ownership checks on delete, CDN delivery.
+
+## Phase 6 — Billing and entitlements  (~3–4 weeks)
+
+1. `subscription_plans`, `subscriptions`, `transactions`, `template_purchases`, `entitlements`,
+   `coupons`.
+2. Provider-agnostic payment port; server-side verification, signed webhooks, idempotency keys.
+3. Entitlement resolution service: permanent purchase = permanent access; subscription = access
+   only while active. Expiry must never delete user content or unpublish silently.
+
+## Phase 7 — AI Studio  (~1–2 weeks, optional)
+
+Extend the existing assistant with per-user usage limits, suggestion review/approval, and cost
+tracking. AI must never overwrite content without approval.
+
+## Phase 8 — Production readiness  (~2 weeks, ongoing)
+
+1. CI (`.github/workflows`): `mvn -B test` on push and PR; frontend typecheck + build.
+2. Fix the 8 pre-existing `@WebMvcTest` slice errors so the suite is green and can gate merges.
+3. Load and security testing, accessibility pass (WCAG AA), browser matrix, mobile.
+4. Backups, restore drill, rollback runbook.
+
+## Sequencing rules
+
+- No billing before ownership is enforced and tested (spec §22).
+- No template marketplace before the public portfolio engine renders one template correctly.
+- The original portfolio design ships as template #1 before any second template is added.

@@ -1,0 +1,150 @@
+# Deployment Guide — Raviranjan.OS
+
+## 1. Current topology
+
+| Component | Where | Notes |
+|---|---|---|
+| Frontend | Vercel | static `frontend/public`, `vercel.json` rewrites `/api/*` to the Render host |
+| Backend | Render (Docker, `backend/Dockerfile`) | Spring Boot, port from `$PORT` |
+| Database | Neon PostgreSQL | `SPRING_DATASOURCE_URL` with `sslmode=require` |
+| Cache / events | Upstash Redis | `SPRING_DATA_REDIS_*`, SSL enabled |
+| Object storage | none yet | images are URLs only |
+| E-mail | none yet | OTP is stored in the DB, not sent |
+
+`docker-compose.yml` provides a full local stack: `postgres`, `redis`, `backend`, `frontend`.
+
+## 2. Environment variables
+
+Required:
+
+| Variable | Purpose |
+|---|---|
+| `SPRING_PROFILES_ACTIVE` | `prod` on Render; `dev` locally |
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://...?sslmode=require` |
+| `SPRING_DATASOURCE_USERNAME` / `_PASSWORD` | database credentials |
+| `JWT_SECRET` | `openssl rand -base64 48` — startup fails without it outside `dev` |
+| `APP_CORS_ALLOWED_ORIGINS` | exact frontend origin(s), comma-separated |
+| `SPRING_DATA_REDIS_HOST` / `_PORT` / `_PASSWORD` | Redis / Upstash |
+| `SPRING_DATA_REDIS_SSL_ENABLED` | `true` for Upstash |
+
+Optional / feature-scoped:
+
+| Variable | Purpose |
+|---|---|
+| `ADMIN_BOOTSTRAP_USERNAME`, `_PASSWORD`, `_EMAIL`, `_RECOVERY_EMAIL`, `_MOBILE` | first administrator, used only when the table is empty |
+| `GEMINI_API_KEY` | AI assistant |
+| `GITHUB_API_TOKEN`, `GITHUB_USERNAME`, `LEETCODE_USERNAME`, `GFG_USERNAME` | telemetry sync |
+| `FLYWAY_ENABLED` | `true` to let Flyway own the schema (see §4) |
+| `HIBERNATE_DDL_AUTO` | `validate` in production |
+| `APP_SEED_DEMO_CONTENT` | set `false` once real content exists |
+| `CONTACT_RATE_LIMIT_MAX`, `CONTACT_RATE_LIMIT_WINDOW_SECONDS` | contact form limits |
+
+Never commit a real `.env`. `config.env` and `.env` are git-ignored; `config.env.example` is the
+template and contains no secrets.
+
+## 3. Profiles
+
+`application.yml` defaults to `dev`; override with `SPRING_PROFILES_ACTIVE`.
+
+- `dev` (`application-dev.yml`): insecure JWT default allowed (an ephemeral key is generated),
+  Flyway off, `ddl-auto: update`.
+- `prod` (`application-prod.yml`): JWT secret required, datasource required (no localhost
+  fallback), `ddl-auto: validate`, Flyway on, `open-in-view: false`, actuator limited to
+  `health`, health details hidden.
+
+**First production boot checklist**
+
+1. Set every required variable above.
+2. Set `SPRING_PROFILES_ACTIVE=prod`.
+3. Confirm the app starts (it will refuse to start on missing/insecure configuration — that is the
+   intended behaviour).
+4. Create the administrator with `ADMIN_BOOTSTRAP_*`, then remove `ADMIN_BOOTSTRAP_PASSWORD`.
+5. Verify `GET /actuator/health` returns `UP` and that `GET /api/admin/projects` without a token
+   returns 401.
+
+## 4. Enabling Flyway (do this on a rehearsal database first)
+
+The live schema was created by Hibernate, so Flyway must be baselined, not applied blindly.
+
+1. Take a backup / snapshot of the Neon database.
+2. Restore it into a separate database.
+3. On the copy: `spring.flyway.enabled=true`, `baseline-on-migrate=true`, `baseline-version=0`,
+   `ddl-auto=validate`, and start. Flyway will baseline and then attempt V1–V8; expect failures on
+   objects Hibernate already created.
+4. Reconcile: either mark V1–V8 as already applied
+   (`flyway repair` / insert into `flyway_schema_history` with the right checksums) or regenerate
+   the migration set from the actual schema. **Do not** hand-edit applied migration files once a
+   database has recorded their checksums.
+5. Once the copy starts cleanly with `validate`, retire the raw DDL in `DatabaseSeeder`.
+6. Only then repeat on production, with a fresh backup.
+
+Until step 6, keep `FLYWAY_ENABLED=false` outside the `prod` profile and keep `ddl-auto` as it is.
+
+## 5. Health, readiness, liveness
+
+Spring Actuator is present. In `prod` only `health` is exposed, with details hidden, and probes are
+enabled: `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness`.
+Render should use `/actuator/health` as its health check path.
+
+## 6. Logging and monitoring
+
+- Logging is Spring Boot default (console). Structured JSON logging is not configured yet —
+  required before the multi-user launch (spec §20).
+- No error monitoring (Sentry or equivalent) is wired.
+- No log shipping; Render retains logs for a limited window.
+
+## 7. Backups
+
+1. Enable Neon point-in-time restore on the production branch.
+2. Take a logical backup (`pg_dump`) before every schema migration.
+3. Rehearse a restore quarterly into a scratch database and record the time it took.
+
+## 8. Rollback
+
+- Application: redeploy the previous Render release (image-based, so rollback is immediate).
+- Schema: **there is no automatic down-migration.** Any destructive change must be preceded by a
+  backup and a written reverse plan. Additive changes (new nullable column) are the default for
+  this reason.
+- Frontend: Vercel keeps previous deployments; promote the last good one.
+
+## 9. Local development
+
+```bash
+docker compose up --build -d
+# backend  http://localhost:8080
+# frontend http://localhost:3000
+# swagger  http://localhost:8080/swagger-ui.html
+```
+
+Without Docker, this sandbox path works for backend verification:
+
+```bash
+export JAVA_HOME=<jdk21>
+mvn -B -s <settings-with-proxy>.xml -DskipTests compile
+mvn -B -s <settings-with-proxy>.xml test
+```
+
+The suite currently reports 61 tests with 0 failures and 8 pre-existing `@WebMvcTest` slice
+errors (see IMPLEMENTATION_PLAN.md, Phase 8).
+
+## 10. CI (missing — Phase 8)
+
+There is no `.github/workflows`. Minimum viable pipeline:
+
+```yaml
+on: [push, pull_request]
+jobs:
+  backend:
+    steps:
+      - checkout
+      - setup-java 21 (temurin)
+      - mvn -B verify
+  frontend:
+    steps:
+      - checkout
+      - setup-node 20
+      - npm ci && npm run build
+```
+
+Add secret scanning (`gitleaks`) and dependency review. Gate merges on a green suite once the 8
+slice errors are fixed.

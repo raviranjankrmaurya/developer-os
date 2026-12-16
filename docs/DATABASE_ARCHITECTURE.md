@@ -1,0 +1,108 @@
+# Database Architecture — Raviranjan.OS
+
+## 1. Current state
+
+- 42 JPA entities, 21 repositories, PostgreSQL.
+- Schema is **not** managed by Flyway: `spring.flyway.enabled: false` and
+  `hibernate.ddl-auto: ${HIBERNATE_DDL_AUTO:update}`. Hibernate mutates the live schema.
+- A second, competing schema path exists: `DatabaseSeeder` executes raw `ALTER TABLE ... ADD COLUMN
+  IF NOT EXISTS` statements through `JdbcTemplate` on every startup.
+- 8 Flyway files exist in `src/main/resources/db/migration`, never executed.
+
+### Migration reconciliation (Phase 1)
+
+Two files both claimed version 5, which makes Flyway refuse to start:
+
+```
+V5__contact_intelligence_and_moderation.sql
+V5__enhanced_notifications_and_events.sql   <-- duplicate
+```
+
+Renumbered to a single ascending sequence:
+
+```
+V1__init_schema.sql
+V2__seed_data.sql
+V3__developer_activity_and_integrations.sql
+V4__ai_assistant_and_rag.sql
+V5__contact_intelligence_and_moderation.sql
+V6__enhanced_notifications_and_events.sql
+V7__seed_dynamic_cms_content.sql
+V8__seed_initial_projects.sql
+```
+
+`V2__seed_data.sql` no longer inserts an administrator row with a published password hash.
+
+Flyway is wired but **opt-in** (`FLYWAY_ENABLED`, default false; true in the `prod` profile with
+`baseline-on-migrate: true`, `baseline-version: 0`). Enabling it against a database whose schema
+was built by Hibernate requires a rehearsal — see DEPLOYMENT_GUIDE.md.
+
+## 2. Entity inventory and ownership
+
+| Group | Entities | Owner column |
+|---|---|---|
+| Identity | `AdminUser`, `Role`, `Permission`, `AdminCredentialOtp` | n/a (single admin) |
+| Profile | `Profile`, `SocialLink` | none — singleton |
+| Content | `Project`, `ProjectMilestone`, `ProjectTask`, `ProjectDecision`, `ProjectChangelog`, `Article`, `ArticleTag`, `Research`, `ResearchTag`, `LabExperiment`, `ContributionStory`, `HomepageSection`, `SiteSetting` | none |
+| Career | `Experience`, `Education`, `Skill`, `SkillCategory`, `Achievement`, `Certification` | none |
+| Activity | `DeveloperActivity`, `GitHubRepository`, `GitHubCommit`, `GitHubPullRequest`, `LeetCodeProfile`, `GfgProfile`, `DsaProblem`, `DsaNote`, `IntegrationAccount`, `IntegrationSyncLog` | none |
+| CRM / Ops | `ContactInquiry`, `Notification`, `AuditLog`, `AnalyticsEvent`, `AiConfiguration`, `AiKnowledgeChunk`, `AiQueryLog` | none |
+
+**There is no `user_id` in the schema.** Every table above is global. This is the single most
+important fact for Phase 2.
+
+## 3. Target schema (Phase 2)
+
+New tables:
+
+```
+users(id, email citext UNIQUE, username citext UNIQUE, password_hash, status,
+      email_verified_at, last_login_at, created_at, updated_at, deleted_at)
+user_roles(user_id, role_id)              -- exists for admins; extend, do not duplicate
+permissions, role_permissions             -- exists partially
+portfolios(id, user_id, username_slug, template_id, status, published_at)
+portfolio_publications(id, portfolio_id, version, snapshot jsonb, published_by, published_at)
+templates(id, slug, name, category, price_cents, status)
+template_versions(id, template_id, version, compatibility)
+user_template_preferences(user_id, template_id, settings jsonb)
+template_purchases(id, user_id, template_id, transaction_id, granted_at)
+subscription_plans(id, code, price_cents, interval)
+subscriptions(id, user_id, plan_id, status, current_period_end)
+transactions(id, user_id, provider, provider_ref UNIQUE, amount_cents, status)
+entitlements(id, user_id, template_id, source, expires_at)
+media_assets(id, user_id, kind, storage_key, mime, bytes, width, height)
+```
+
+Changes to existing tables: add `user_id UUID NOT NULL REFERENCES users(id)` to `profiles`,
+`projects`, `experiences`, `education`, `skills`, `achievements`, `certifications`,
+`social_links`, `articles`, `research`, `lab_experiments`, `media`-related columns.
+
+### Migration order (must be rehearsed on a copy first)
+
+1. Create `users`, seed one row for the current owner.
+2. `ADD COLUMN user_id UUID NULL` on each content table.
+3. `UPDATE ... SET user_id = <owner>` — the whole existing dataset belongs to the owner.
+4. `ALTER COLUMN user_id SET NOT NULL`, add FK + index.
+5. Replace unique constraints that were global (e.g. project `slug`) with `(user_id, slug)`.
+6. Only then enable Flyway and switch `ddl-auto` to `validate`.
+
+## 4. Conventions to adopt
+
+- Ownership derived from `SecurityContextHolder`, never from a request body or query parameter.
+- Every finder that returns user content takes the owner id as its first argument.
+- Soft delete (`deleted_at`) for anything a user created; hard delete only via a retention job.
+- Unique constraints: `users.email`, `users.username`, `(user_id, slug)` for content,
+  `transactions.provider_ref` for idempotency.
+- Indexes: `(user_id, display_order)` for ordered lists, `(user_id, created_at DESC)` for feeds,
+  `(portfolio_id, occurred_at)` for analytics.
+- Monetary values as integer minor units; never floats.
+- Timestamps `timestamptz`, generated in the database.
+
+## 5. Risks
+
+1. Enabling Flyway on a Hibernate-managed database will fail on existing objects unless it is
+   baselined at the correct version. Rehearse on a restore of production.
+2. `DatabaseSeeder` DDL must be retired in the same release that enables Flyway, or the two paths
+   will fight.
+3. `ddl-auto: update` must become `validate` in production; otherwise a future entity rename
+   silently drops a column's data.
