@@ -103,6 +103,18 @@ Flyway-managed schema the constraint names are `skills_name_key` and `projects_s
 Hibernate-created schema they are generated (`uk_<hash>`) and the `DROP ... IF EXISTS` statements
 will not match — the file includes the query to find the real names before running it.
 
+## 4c. Deploying the dashboard (`web/`)
+
+`web/` is a separate Vercel project; `frontend/` keeps serving the current public site until the
+cutover.
+
+1. Framework preset: Next.js. Root directory: `web`.
+2. Rewrite `/api/:path*` to the Render backend in the project's `vercel.json`, the same rule
+   `frontend/vercel.json` uses. Next does no proxying of its own in production.
+3. For a local production-mode run, set `API_PROXY_TARGET` **at build time** — `next build` bakes
+   the rewrite into the route manifest, so setting it only at `next start` has no effect.
+4. `npm run build` must pass; the app typechecks with `tsc --noEmit`.
+
 ## 5. Health, readiness, liveness
 
 Spring Actuator is present. In `prod` only `health` is exposed, with details hidden, and probes are

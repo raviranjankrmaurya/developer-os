@@ -28,7 +28,7 @@ the spec's "deep ink / warm off-white / muted neutral / one strong accent" brief
 
 | Requirement | Gap |
 |---|---|
-| Light mode | No light palette exists; tokens are dark-only |
+| Light mode | `design-system.css` does carry an `html.light` token set, but nothing in the product switches to it and the new `web/` app only ships the dark palette |
 | Display face | No editorial/display family (spec suggests Instrument Serif or Space Grotesk) |
 | Icon set | Icons are inline SVG/emoji in places; no consistent Lucide/Phosphor set |
 | Semantic component tokens | Buttons/inputs/cards exist as classes, not as component-level tokens |
@@ -87,6 +87,16 @@ Never more than two families on a screen. Numbers in tables and stat blocks use
 - Contrast: body text ≥ 4.5:1, large text ≥ 3:1, UI borders ≥ 3:1 against adjacent surface.
 - Empty states are designed, not blank panels: one line of explanation, one primary action.
 - Charts: no fabricated series. If data is missing, show the empty state, not a demo line.
+
+## 6a. Where the tokens live now
+
+`web/app/globals.css` (the Next.js dashboard) carries the same primitives — `--brand #5E5CE6`,
+`--canvas #0A0A12`, the spacing and radius scales, Inter + JetBrains Mono — plus the component
+layer the dashboard needs (buttons, fields, cards, tables, sidebar, stat tiles, empty states).
+`frontend/public/design-system.css` stays the source for the static site.
+
+Two rules the dashboard follows: no emoji used as an icon (Lucide at 15–16 px), and no button that
+does nothing — where a feature does not exist yet, the UI says so in text instead.
 
 ## 7. Migration note
 

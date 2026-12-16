@@ -128,7 +128,38 @@ Deliberate decisions:
   the personal site, not part of the portfolio editor the spec describes in §9. Their `user_id`
   columns exist; their APIs are Phase 3C.
 
-## Phase 3B — Next.js frontend and the dashboard UI  (~4–6 weeks)
+## Phase 3B — Next.js dashboard  — FIRST SLICE DONE on `feature/phase3b-next-dashboard`
+
+A new app in `web/` (Next.js 14 App Router + TypeScript, no framework debt from the static site).
+`frontend/` is untouched and still deployed, so the cutover stays a decision rather than a side
+effect.
+
+Delivered:
+
+| # | Item |
+|---|---|
+| 1 | Landing, sign-in, registration and e-mail verification against `/api/v1/account` |
+| 2 | Dashboard shell: sidebar per spec §8, sticky top bar, session guard, one silent refresh + retry on 401 |
+| 3 | Overview with real counts and a completion score computed from the owner's own data — no placeholder metrics |
+| 4 | Profile editor with identity fields and social links saved as a set |
+| 5 | List editors for projects, experience, education, skills, achievements, certifications |
+| 6 | One `ListEditor` component driven by a field schema, so a new section is data, not another form |
+| 7 | Design tokens ported from `design-system.css` (ink canvas, one accent, Inter + JetBrains Mono), Lucide icons, no emoji-as-icon |
+| 8 | `prefers-reduced-motion`, focus-visible rings, mobile layout down to 390 px |
+
+Verified: `tsc --noEmit` clean, `next build` succeeds (15 routes), and the rendered pages were
+screenshotted at 1280 px and 390 px with no console errors.
+
+Not done yet, in priority order:
+
+1. **Publishing UI** — blocked on Phase 4 (public portfolio engine). The dashboard states this
+   instead of showing a dead button.
+2. Template picker, media upload, analytics, AI studio, billing — each needs its backend phase.
+3. Session storage: tokens are in `localStorage` because the API has no cookie session. Move to an
+   httpOnly cookie before the dashboard handles anything sensitive.
+4. Light theme, and a Storybook-style component gallery.
+
+## Phase 3B (original estimate) — Next.js frontend and the dashboard UI  (~4–6 weeks)
 
 1. Next.js App Router + TypeScript in `frontend/`, reusing `design-system.css` tokens as the
    base layer. Port `index.html` to the first template component so the original design is

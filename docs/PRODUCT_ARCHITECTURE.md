@@ -18,7 +18,13 @@ external telemetry integrations. It is not a multi-user product, and it is not a
 | Tests | 16 test classes, 53 tests, no CI workflow |
 | Migrations | 8 Flyway files, **Flyway disabled**, schema owned by `hibernate.ddl-auto: update` |
 
-### The frontend is not React/Next.js
+### Two frontends now exist (Phase 3B)
+
+- `frontend/` — the deployed static site (HTML + vanilla JS + `server.js`). Unchanged.
+- `web/` — the new Next.js App Router + TypeScript dashboard for portfolio owners. It is not
+  deployed yet; `frontend/` remains the live surface until the cutover.
+
+### The original frontend is not React/Next.js
 
 `frontend/package.json` has no `next`, `react` or `typescript` dependency. It declares only
 `clsx` and `tailwind-merge`, and its `dev`/`start` script runs `node server.js`, a hand-written

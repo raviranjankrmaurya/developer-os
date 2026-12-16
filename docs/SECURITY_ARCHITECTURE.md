@@ -113,6 +113,14 @@ fallbacks** — an unknown subject resolves to no identity; tokens carry a `typ`
 Startup in `prod` fails when the datasource, the JWT secret or the CORS origin list is missing or
 insecure.
 
+## 4a. Known weakness introduced by the dashboard (Phase 3B)
+
+The dashboard stores the access and refresh tokens in `localStorage`, because the API
+authenticates with a Bearer header and sets no cookie. Any XSS on the dashboard therefore yields a
+full session. The fix is a backend-issued httpOnly, `SameSite=Lax` session cookie with CSRF
+protection for state-changing requests; until then, keep the dashboard free of untrusted HTML and
+do not add third-party scripts to it.
+
 ## 5. Open security work (Phase 3+)
 
 1. **Isolation exists for projects only.** Identity, the ownership guard and the cross-user tests
