@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { PortfolioTemplate } from '@/components/PortfolioTemplate';
+import { resolveTemplate } from '@/components/portfolio';
 import { SITE_URL, fetchPreview, fetchPublished, type PortfolioSnapshot } from '@/lib/portfolio';
 
 export const dynamic = 'force-dynamic';
@@ -90,7 +90,10 @@ export default async function PublicPortfolioPage({
         // JSON-LD built from the owner's own published fields; no user-supplied script.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <PortfolioTemplate portfolio={portfolio} />
+      {(() => {
+        const Template = resolveTemplate(portfolio.templateSlug);
+        return <Template portfolio={portfolio} />;
+      })()}
     </main>
   );
 }

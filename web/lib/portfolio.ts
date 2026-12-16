@@ -96,6 +96,7 @@ export type PortfolioSnapshot = {
   skills?: SnapshotSkill[];
   achievements?: SnapshotAchievement[];
   certifications?: SnapshotCertification[];
+  templateSlug?: string | null;
   generatedAt?: string;
   version?: number;
 };

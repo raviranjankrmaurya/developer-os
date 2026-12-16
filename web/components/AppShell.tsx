@@ -11,6 +11,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   LogOut,
+  Palette,
   Rocket,
   Sparkles,
   UserRound,
@@ -30,6 +31,7 @@ const NAV = [
   { href: '/dashboard/skills', label: 'Skills', icon: Sparkles },
   { href: '/dashboard/achievements', label: 'Achievements', icon: Award },
   { href: '/dashboard/certifications', label: 'Certifications', icon: BadgeCheck },
+  { href: '/dashboard/design', label: 'Design', icon: Palette },
   { href: '/dashboard/publish', label: 'Publishing', icon: Rocket },
 ];
 

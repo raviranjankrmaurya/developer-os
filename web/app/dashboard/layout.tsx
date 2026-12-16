@@ -12,6 +12,7 @@ const TITLES: Record<string, string> = {
   '/dashboard/skills': 'Skills',
   '/dashboard/achievements': 'Achievements',
   '/dashboard/certifications': 'Certifications',
+  '/dashboard/design': 'Design',
   '/dashboard/publish': 'Publishing',
 };
 
