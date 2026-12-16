@@ -113,7 +113,12 @@ export type PublicationStatus = {
 export const SERVER_API_BASE =
   process.env.API_BASE ?? process.env.NEXT_PUBLIC_API_BASE ?? 'http://localhost:8080';
 
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+import { resolveSiteUrl } from './site-url.mjs';
+
+// Validated: a blank or localhost value must never produce a sitemap full of empty or local URLs.
+export const SITE_URL = resolveSiteUrl(process.env.NEXT_PUBLIC_SITE_URL, {
+  nodeEnv: process.env.NODE_ENV,
+});
 
 export async function fetchPublished(username: string): Promise<PortfolioSnapshot | null> {
   try {
