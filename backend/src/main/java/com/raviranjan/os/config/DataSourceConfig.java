@@ -48,6 +48,13 @@ public class DataSourceConfig {
     @Value("${SPRING_DATASOURCE_PASSWORD:}")
     private String defaultPassword;
 
+    @Value("${spring.profiles.active:}")
+    private String activeProfiles;
+
+    private boolean isProduction() {
+        return activeProfiles != null && activeProfiles.contains("prod");
+    }
+
     @Bean
     @Primary
     public DataSource dataSource() {
@@ -119,7 +126,15 @@ public class DataSourceConfig {
             }
         }
 
-        // Final safety fallback to local Docker PostgreSQL so container never crashes
+        // Outside development there is no fallback: an unreachable database must fail startup loudly
+        // instead of silently pointing the application at a different (empty) database.
+        if (isProduction()) {
+            throw new IllegalStateException("[Raviranjan.OS DB] No reachable database. Set SPRING_DATASOURCE_URL "
+                    + "(or DATABASE_URL / NEON_DB_URL) in production; the local-container fallback is disabled "
+                    + "outside the dev profile.");
+        }
+
+        // Final safety fallback to local Docker PostgreSQL so the local container never crashes
         String localUrl = "jdbc:postgresql://postgres:5432/raviranjan_os?stringtype=unspecified";
         log.warn("[Raviranjan.OS DB] Neon DB unreachable, falling back to local PostgreSQL container: {}", localUrl);
         return buildHikari(localUrl, "postgres", "postgrespassword");
@@ -134,7 +149,11 @@ public class DataSourceConfig {
         if (password != null && !password.isBlank()) {
             config.setPassword(password);
         }
-        config.setDriverClassName("org.postgresql.Driver");
+        // Let Hikari infer the driver from the URL; forcing the PostgreSQL driver breaks any
+        // non-PostgreSQL URL (test databases) and hides a wrong URL behind a driver error.
+        if (jdbcUrl != null && jdbcUrl.startsWith("jdbc:postgresql:")) {
+            config.setDriverClassName("org.postgresql.Driver");
+        }
         config.setMaximumPoolSize(10);
         config.setMinimumIdle(1);
         config.setConnectionTimeout(20000);
