@@ -17,6 +17,14 @@ public class Project extends BaseEntity {
     @Column(nullable = false, unique = true, length = 150)
     private String slug;
 
+    /**
+     * Owning user. Nullable only so the pre-multi-user rows can be back-filled; every project
+     * created through the application is owned.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
+
     @Column(nullable = false, length = 200)
     private String title;
 
@@ -104,6 +112,9 @@ public class Project extends BaseEntity {
     @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @OrderBy("decidedAt DESC")
     private List<ProjectDecision> decisions = new ArrayList<>();
+
+    public User getUser() { return user; }
+    public void setUser(User user) { this.user = user; }
 
     public String getSlug() { return slug; }
     public void setSlug(String slug) { this.slug = slug; }

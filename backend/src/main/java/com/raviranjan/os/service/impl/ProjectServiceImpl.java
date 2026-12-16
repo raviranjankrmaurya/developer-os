@@ -293,6 +293,8 @@ public class ProjectServiceImpl implements ProjectService {
     @Transactional(readOnly = true)
     public ProjectResponse getProjectBySlug(String slug) {
         Project project = projectRepository.findBySlugAndDeletedAtIsNull(slug)
+                // A draft, archived or user-owned project must never be readable on the public route.
+                .filter(p -> p.getStatus() == ProjectStatus.PUBLISHED && p.getUser() == null)
                 .orElseThrow(() -> new ResourceNotFoundException("Project", "slug", slug));
         return projectMapper.toResponse(project);
     }

@@ -32,4 +32,14 @@ public interface ProjectRepository extends JpaRepository<Project, UUID>, JpaSpec
     Page<Project> findByFeaturedAndDeletedAtIsNull(boolean featured, Pageable pageable);
 
     boolean existsBySlugAndDeletedAtIsNull(String slug);
+
+    // ---------------------------------------------------------------- owner-scoped finders
+    // Every one of these takes the owner id as its first argument. There is deliberately no
+    // "find by id" without an owner for user content.
+
+    Page<Project> findByUserIdAndDeletedAtIsNull(UUID userId, Pageable pageable);
+
+    Optional<Project> findByIdAndUserIdAndDeletedAtIsNull(UUID id, UUID userId);
+
+    Optional<Project> findBySlugAndUserIdAndDeletedAtIsNull(String slug, UUID userId);
 }
