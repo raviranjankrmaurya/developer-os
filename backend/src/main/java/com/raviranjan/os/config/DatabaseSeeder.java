@@ -25,6 +25,28 @@ public class DatabaseSeeder implements CommandLineRunner {
     @org.springframework.beans.factory.annotation.Value("${app.seed.demo-content:true}")
     private boolean seedDemoContent;
 
+    /** First-administrator bootstrap. There is deliberately no default password. */
+    @org.springframework.beans.factory.annotation.Value("${app.bootstrap.admin.username:}")
+    private String bootstrapAdminUsername;
+
+    @org.springframework.beans.factory.annotation.Value("${app.bootstrap.admin.password:}")
+    private String bootstrapAdminPassword;
+
+    @org.springframework.beans.factory.annotation.Value("${app.bootstrap.admin.email:}")
+    private String bootstrapAdminEmail;
+
+    @org.springframework.beans.factory.annotation.Value("${app.bootstrap.admin.recovery-email:}")
+    private String bootstrapAdminRecoveryEmail;
+
+    @org.springframework.beans.factory.annotation.Value("${app.bootstrap.admin.mobile:}")
+    private String bootstrapAdminMobile;
+
+    @org.springframework.beans.factory.annotation.Value("${app.bootstrap.admin.first-name:}")
+    private String bootstrapAdminFirstName;
+
+    @org.springframework.beans.factory.annotation.Value("${app.bootstrap.admin.last-name:}")
+    private String bootstrapAdminLastName;
+
     private static final Logger log = LoggerFactory.getLogger(DatabaseSeeder.class);
 
     private final RoleRepository roleRepository;
@@ -202,10 +224,9 @@ public class DatabaseSeeder implements CommandLineRunner {
             "UPDATE contact_inquiries SET moderation_status = 'APPROVED', moderation_reason = 'Verified recruiter / portfolio inquiry' WHERE moderation_status = 'MODERATION_FAILED'",
             "ALTER TABLE experiences ADD COLUMN IF NOT EXISTS offer_letter_url VARCHAR(500)",
             "ALTER TABLE experiences ADD COLUMN IF NOT EXISTS certificate_url VARCHAR(500)",
-            "ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS recovery_email VARCHAR(255) DEFAULT 'raviranjanmaurya@zohomail.in'",
-            "ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS mobile_number VARCHAR(30) DEFAULT '8271190619'",
+            "ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS recovery_email VARCHAR(255)",
+            "ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS mobile_number VARCHAR(30)",
             "ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS credentials_updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()",
-            "UPDATE admin_users SET recovery_email = 'raviranjanmaurya@zohomail.in', mobile_number = '8271190619', credentials_updated_at = COALESCE(credentials_updated_at, updated_at, NOW()) WHERE recovery_email IS NULL OR mobile_number IS NULL",
             "CREATE TABLE IF NOT EXISTS admin_credential_otps (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), email VARCHAR(255) NOT NULL, mobile_number VARCHAR(30) NOT NULL, otp_code VARCHAR(10) NOT NULL, purpose VARCHAR(50) NOT NULL DEFAULT 'UPDATE_CREDENTIALS', is_used BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(), expires_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(), verified_at TIMESTAMP WITH TIME ZONE)"
         };
         for (String sql : sqlStatements) {
@@ -311,44 +332,14 @@ public class DatabaseSeeder implements CommandLineRunner {
 
             List<AdminUser> existingAdmins = adminUserRepository.findAll();
             if (existingAdmins.isEmpty()) {
-                AdminUser admin = new AdminUser();
-                admin.setUsername("raviranjankr");
-                admin.setEmail("raviranjanmaurya@zohomail.in");
-                admin.setRecoveryEmail("raviranjanmaurya@zohomail.in");
-                admin.setMobileNumber("8271190619");
-                admin.setCredentialsUpdatedAt(Instant.now());
-                admin.setPasswordHash(passwordEncoder.encode("Admin@123456"));
-                admin.setFirstName("Raviranjan");
-                admin.setLastName("Kumar");
-                admin.setActive(true);
-                admin.setRoles(new HashSet<>(Set.of(superAdminRole)));
-                adminUserRepository.save(admin);
-                log.info("[DatabaseSeeder] Created default admin user in database.");
+                bootstrapFirstAdmin(superAdminRole);
             } else {
                 for (AdminUser existing : existingAdmins) {
                     boolean changed = false;
-                    if (!existing.isActive()) {
-                        existing.setActive(true);
-                        changed = true;
-                    }
-                    if (existing.getPasswordHash() == null
-                            || existing.getPasswordHash().isBlank()
-                            || existing.getPasswordHash().contains("K1nUa7oGqj33i3jQYk2x7u")
-                            || !existing.getPasswordHash().startsWith("$2")) {
-                        existing.setPasswordHash(passwordEncoder.encode("Admin@123456"));
-                        changed = true;
-                    }
+                    // An existing administrator's password, e-mail, mobile and active flag are never
+                    // rewritten on startup: doing so resets a live account and hides a compromised hash.
                     if (existing.getRoles() == null || existing.getRoles().isEmpty()) {
                         existing.setRoles(new HashSet<>(Set.of(superAdminRole)));
-                        existing.setActive(true);
-                        changed = true;
-                    }
-                    if (existing.getRecoveryEmail() == null || existing.getRecoveryEmail().isBlank()) {
-                        existing.setRecoveryEmail("raviranjanmaurya@zohomail.in");
-                        changed = true;
-                    }
-                    if (existing.getMobileNumber() == null || existing.getMobileNumber().isBlank()) {
-                        existing.setMobileNumber("8271190619");
                         changed = true;
                     }
                     if (existing.getCredentialsUpdatedAt() == null) {
@@ -363,6 +354,46 @@ public class DatabaseSeeder implements CommandLineRunner {
         } catch (Exception e) {
             log.warn("[DatabaseSeeder] Role/Admin seed note: {}", e.getMessage());
         }
+    }
+
+    /**
+     * Creates the first SUPER_ADMIN from configuration. When no bootstrap password is supplied no
+     * account is created — the platform then has no administrator, which is the safe default.
+     */
+    private void bootstrapFirstAdmin(Role superAdminRole) {
+        String password = trimToNull(bootstrapAdminPassword);
+        if (password == null) {
+            log.warn("[DatabaseSeeder] No administrator account exists and ADMIN_BOOTSTRAP_PASSWORD is not set. "
+                    + "No administrator was created. Set ADMIN_BOOTSTRAP_USERNAME / ADMIN_BOOTSTRAP_PASSWORD "
+                    + "(and optionally ADMIN_BOOTSTRAP_EMAIL / _RECOVERY_EMAIL / _MOBILE) and restart.");
+            return;
+        }
+        String username = trimToNull(bootstrapAdminUsername);
+        if (username == null) {
+            username = "admin";
+        }
+        String email = trimToNull(bootstrapAdminEmail);
+        AdminUser admin = new AdminUser();
+        admin.setUsername(username);
+        admin.setEmail(email != null ? email : username + "@localhost");
+        admin.setRecoveryEmail(trimToNull(bootstrapAdminRecoveryEmail));
+        admin.setMobileNumber(trimToNull(bootstrapAdminMobile));
+        admin.setCredentialsUpdatedAt(Instant.now());
+        admin.setPasswordHash(passwordEncoder.encode(password));
+        admin.setFirstName(trimToNull(bootstrapAdminFirstName) != null ? trimToNull(bootstrapAdminFirstName) : "Platform");
+        admin.setLastName(trimToNull(bootstrapAdminLastName) != null ? trimToNull(bootstrapAdminLastName) : "Administrator");
+        admin.setActive(true);
+        admin.setRoles(new HashSet<>(Set.of(superAdminRole)));
+        adminUserRepository.save(admin);
+        log.info("[DatabaseSeeder] Bootstrapped SUPER_ADMIN '{}' from configuration.", username);
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private void seedProfile() {

@@ -38,9 +38,6 @@ import java.util.concurrent.ConcurrentHashMap;
 @Transactional
 public class AuthServiceImpl implements AuthService {
 
-    public static final String REQUIRED_ADMIN_EMAIL = "raviranjanmaurya@zohomail.in";
-    public static final String REQUIRED_ADMIN_MOBILE = "8271190619";
-
     @SuppressWarnings("unused")
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider tokenProvider;
@@ -160,23 +157,23 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private String getDynamicAdminRecoveryEmail() {
-        try {
-            AdminUser u = getPrimaryAdminUser();
-            if (u.getRecoveryEmail() != null && !u.getRecoveryEmail().isBlank()) {
-                return u.getRecoveryEmail().trim().toLowerCase();
-            }
-        } catch (Exception ignored) {}
-        return REQUIRED_ADMIN_EMAIL;
+        AdminUser u = getPrimaryAdminUser();
+        if (u.getRecoveryEmail() == null || u.getRecoveryEmail().isBlank()) {
+            throw new IllegalStateException(
+                    "Administrator recovery email is not configured. Set ADMIN_BOOTSTRAP_RECOVERY_EMAIL "
+                            + "or update the administrator record before using credential recovery.");
+        }
+        return u.getRecoveryEmail().trim().toLowerCase();
     }
 
     private String getDynamicAdminMobile() {
-        try {
-            AdminUser u = getPrimaryAdminUser();
-            if (u.getMobileNumber() != null && !u.getMobileNumber().isBlank()) {
-                return normalizeMobile(u.getMobileNumber());
-            }
-        } catch (Exception ignored) {}
-        return REQUIRED_ADMIN_MOBILE;
+        AdminUser u = getPrimaryAdminUser();
+        if (u.getMobileNumber() == null || u.getMobileNumber().isBlank()) {
+            throw new IllegalStateException(
+                    "Administrator mobile number is not configured. Set ADMIN_BOOTSTRAP_MOBILE "
+                            + "or update the administrator record before using credential recovery.");
+        }
+        return normalizeMobile(u.getMobileNumber());
     }
 
     private void validateAdminIdentity(String email, String mobileNumber) {
@@ -184,8 +181,8 @@ public class AuthServiceImpl implements AuthService {
         String cleanMobile = normalizeMobile(mobileNumber);
         String dbEmail = getDynamicAdminRecoveryEmail();
         String dbMobile = getDynamicAdminMobile();
-        boolean emailOk = dbEmail.equalsIgnoreCase(cleanEmail) || REQUIRED_ADMIN_EMAIL.equalsIgnoreCase(cleanEmail);
-        boolean mobileOk = dbMobile.equals(cleanMobile) || REQUIRED_ADMIN_MOBILE.equals(cleanMobile);
+        boolean emailOk = dbEmail.equalsIgnoreCase(cleanEmail);
+        boolean mobileOk = dbMobile.equals(cleanMobile);
         if (!emailOk || !mobileOk) {
             throw new BadRequestException("Verification failed: Provided email and mobile number do not match registered administrator records.");
         }
@@ -213,26 +210,7 @@ public class AuthServiceImpl implements AuthService {
                         || inputUser.equalsIgnoreCase(u.getEmail())
                         || (u.getRecoveryEmail() != null && inputUser.equalsIgnoreCase(u.getRecoveryEmail())))
                 .findFirst()
-                .orElseGet(() -> {
-                    if (("raviranjan".equalsIgnoreCase(inputUser) || "raviranjankr".equalsIgnoreCase(inputUser)) && !allAdmins.isEmpty()) {
-                        return allAdmins.get(0);
-                    }
-                    return null;
-                });
-
-        if (user == null && ("raviranjan".equalsIgnoreCase(inputUser) || "raviranjankr".equalsIgnoreCase(inputUser)) && "Admin@123456".equals(inputPass)) {
-            user = new AdminUser();
-            user.setUsername("raviranjankr");
-            user.setEmail(REQUIRED_ADMIN_EMAIL);
-            user.setRecoveryEmail(REQUIRED_ADMIN_EMAIL);
-            user.setMobileNumber(REQUIRED_ADMIN_MOBILE);
-            user.setPasswordHash(passwordEncoder.encode("Admin@123456"));
-            user.setFirstName("Raviranjan");
-            user.setLastName("Kumar");
-            user.setActive(true);
-            user.setCredentialsUpdatedAt(Instant.now());
-            user = userRepository.save(user);
-        }
+                .orElse(null);
 
         if (user == null) {
             recordFailedLogin(inputUser);
@@ -246,14 +224,6 @@ public class AuthServiceImpl implements AuthService {
                 passwordValid = passwordEncoder.matches(inputPass, storedHash);
             } catch (Exception ignored) {}
         }
-        // Auto-repair legacy dummy hash from V2__seed_data.sql if Admin@123456 is entered
-        if (!passwordValid && "Admin@123456".equals(inputPass)
-                && (storedHash == null || storedHash.contains("K1nUa7oGqj33i3jQYk2x7u") || !storedHash.startsWith("$2"))) {
-            user.setPasswordHash(passwordEncoder.encode("Admin@123456"));
-            userRepository.save(user);
-            passwordValid = true;
-        }
-
         if (!passwordValid) {
             recordFailedLogin(inputUser);
             throw new org.springframework.security.authentication.BadCredentialsException("Invalid username or password");
@@ -261,7 +231,6 @@ public class AuthServiceImpl implements AuthService {
 
         recordSuccessfulLogin(inputUser);
 
-        user.setActive(true);
         user.setLastLoginAt(Instant.now());
         userRepository.save(user);
 
@@ -320,8 +289,8 @@ public class AuthServiceImpl implements AuthService {
     public Map<String, Object> requestCredentialOtp(String email, String mobileNumber, String purpose) {
         checkAndRecordOtpRateLimit(email);
         validateAdminIdentity(email, mobileNumber);
-        String cleanEmail = REQUIRED_ADMIN_EMAIL;
-        String cleanMobile = REQUIRED_ADMIN_MOBILE;
+        String cleanEmail = getDynamicAdminRecoveryEmail();
+        String cleanMobile = getDynamicAdminMobile();
 
         int codeInt = 100000 + secureRandom.nextInt(900000);
         String otpCode = String.valueOf(codeInt);
@@ -348,7 +317,7 @@ public class AuthServiceImpl implements AuthService {
                 log.setEntityName("admin_credential_otps");
                 log.setEntityId(otpCode);
                 log.setOldState("{\"status\":\"REQUESTED\"}");
-                log.setNewState("{\"email\":\"" + cleanEmail + "\",\"mobile\":\"" + cleanMobile + "\",\"otpCode\":\"" + otpCode + "\",\"createdAt\":\"" + now.toString() + "\"}");
+                log.setNewState("{\"email\":\"" + cleanEmail + "\",\"mobile\":\"" + cleanMobile + "\",\"otpCode\":\"[REDACTED]\",\"createdAt\":\"" + now.toString() + "\"}");
                 log.setClientIp("127.0.0.1");
                 log.setCreatedAt(now);
                 auditLogRepository.save(log);
@@ -379,8 +348,8 @@ public class AuthServiceImpl implements AuthService {
             throw new BadRequestException("New password must be at least 6 characters.");
         }
 
-        String cleanEmail = REQUIRED_ADMIN_EMAIL;
-        String cleanMobile = REQUIRED_ADMIN_MOBILE;
+        String cleanEmail = getDynamicAdminRecoveryEmail();
+        String cleanMobile = getDynamicAdminMobile();
         String cleanOtp = otpCode.trim();
         Instant now = Instant.now();
 

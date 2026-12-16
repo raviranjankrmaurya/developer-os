@@ -16,12 +16,8 @@ INSERT INTO permissions (name, description) VALUES
     ('USER_MANAGE', 'Manage administrative users and roles'),
     ('CRM_MANAGE', 'Triage and manage contact inquiries');
 
--- Default Super Admin (Initial password: Admin@123456 - bcrypt hashed)
-INSERT INTO admin_users (id, username, email, password_hash, first_name, last_name, is_active) VALUES
-    ('10000000-0000-0000-0000-000000000001', 'raviranjan', 'admin@raviranjan.dev', '$2a$12$K1nUa7oGqj33i3jQYk2x7uF0PjK9.p1F7m0B4a1m2h7N8q0g2p4qC', 'Raviranjan', 'Kumar', TRUE);
-
-INSERT INTO admin_user_roles (user_id, role_id) VALUES
-    ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001');
+-- No administrator account is seeded here on purpose. A seeded row with a published bcrypt hash is a
+-- known password. The first SUPER_ADMIN is created at startup from ADMIN_BOOTSTRAP_* (see DatabaseSeeder).
 
 -- 2. Core Profile Setup (Grounded in Raviranjan Kumar: BCA Student & Software Developer)
 INSERT INTO profiles (id, full_name, headline, bio, location, email, available_for_hire, current_focus, system_status) VALUES
