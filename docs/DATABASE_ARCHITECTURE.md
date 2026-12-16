@@ -133,6 +133,17 @@ webhook harmless.
 `billing_interval` is named explicitly because `interval` is a reserved word in H2 and a type name
 in PostgreSQL — the first test run failed on the generated DDL, not on the logic.
 
+## 2e. Landed in V14 (Phase 7)
+
+```
+ai_suggestions(id, user_id, feature, target_id, content, status, model, decided_at, …)
+ai_usage_events(id, user_id, feature, model, input_chars, output_chars, cost_micros, …)
+```
+
+`status` is the safety property: a suggestion is `PENDING` until the owner accepts or discards it,
+and only `accept` writes to `profiles` or `projects`. `ai_usage_events` is one row per request,
+which is what the rolling-24-hour quota counts and what a cost report would read.
+
 ## 3. Target schema (Phase 3+)
 
 New tables:

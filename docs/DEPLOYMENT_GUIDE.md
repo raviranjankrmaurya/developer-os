@@ -154,6 +154,18 @@ webhooks with an HMAC of the raw body. No money can move until a real provider b
 When it is, point the provider's webhook at
 `https://<api-host>/api/public/billing/webhook/<provider-name>` and set the same secret.
 
+## 4g. AI Studio
+
+| Variable | Purpose |
+|---|---|
+| `GEMINI_API_KEY` | Required for drafting. Without it the endpoint answers 400 and the UI says so |
+| `APP_AI_DAILY_LIMIT` | Requests per rolling 24 hours, default 20 |
+| `APP_AI_COST_MICROS_PER_1K_CHARS` | Cost rate for the usage log. 0 (the default) means "unknown", not "free" |
+
+The AI Studio and the public assistant share the same key and the same `ai_configuration` row, but
+they are separate code paths: the assistant answers visitors, the studio drafts content for the
+owner.
+
 ## 5. Health, readiness, liveness
 
 Spring Actuator is present. In `prod` only `health` is exposed, with details hidden, and probes are

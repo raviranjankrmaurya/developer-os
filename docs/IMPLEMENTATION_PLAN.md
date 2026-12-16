@@ -285,7 +285,32 @@ Deferred, deliberately:
 3. Entitlement resolution service: permanent purchase = permanent access; subscription = access
    only while active. Expiry must never delete user content or unpublish silently.
 
-## Phase 7 — AI Studio  (~1–2 weeks, optional)
+## Phase 7 — AI Studio  — DONE on `feature/phase7-ai-studio`
+
+The rule from the specification is enforced by the data model: a draft is a row with status
+`PENDING`, and it reaches the owner's content only when they accept it. The model never writes to a
+profile or a project.
+
+| # | Item |
+|---|---|
+| 1 | `ai_suggestions` and `ai_usage_events` — V14 |
+| 2 | `AiTextGenerator` port with a Gemini implementation, reusing the platform's existing AI config; a separate port from the public assistant |
+| 3 | Draft biography, headline and project description from the owner's **own** content only |
+| 4 | `POST /api/v1/me/ai/suggestions`, `GET` the list, `POST .../{id}/accept`, `POST .../{id}/discard`, `GET /api/v1/me/ai/usage` |
+| 5 | Quota: 20 requests per rolling 24 hours (`APP_AI_DAILY_LIMIT`), answered with 429 and a retry hint |
+| 6 | Usage log per request (feature, model, input/output size, cost) for cost tracking |
+| 7 | `/dashboard/ai`: draft, review, accept or discard, with the remaining quota and the decided history |
+
+Honest limits:
+
+- **Cost tracking is off by default.** `APP_AI_COST_MICROS_PER_1K_CHARS` is 0 because no rate is
+  configured; the usage log records sizes either way. 0 means "unknown", not "free".
+- **Skill suggestions are not implemented.** Accepting one would mean merging a list into existing
+  rows, which is a different problem from writing a single field. Only the three field-targeted
+  features exist, and the API rejects anything else by name.
+- **No user-provided API keys.** The spec allows them; today the platform key is used.
+
+## Phase 7 (original estimate)
 
 Extend the existing assistant with per-user usage limits, suggestion review/approval, and cost
 tracking. AI must never overwrite content without approval.

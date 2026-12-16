@@ -153,6 +153,24 @@ insecure.
 - **The sandbox confirmation endpoint is development-only.** It signs its own webhook, so it is
   disabled by default and hard-disabled in the `prod` profile.
 
+## 3g. What Phase 7 added
+
+- **The model cannot write content.** A draft is stored as `PENDING`; `accept` is the only path
+  that writes a field, and it re-checks ownership of the target row first.
+- **The model only sees the owner's own content.** The prompt is built from that user's profile and
+  project rows, and nothing else — no cross-user context.
+- **Per-owner quota** (20 per 24 hours) enforced before the provider is called, so a runaway loop
+  cannot spend money.
+- **No key, no drafting.** When the provider is not configured the endpoint answers with a clear
+  400 rather than inventing text.
+
+Two further fixes made in this phase, both found in the audit and now closed:
+
+| Sev | Finding | Fix |
+|---|---|---|
+| Medium | `GET /api` published the database mode and row counts to anyone | Diagnostics are returned only outside the `prod` profile |
+| Medium | "The primary administrator" was `findAll().findFirst()` — with more than one admin row the credential-recovery OTP could be checked against a different account on each call | Ordered by creation time, deterministically |
+
 ## 4a. Known weakness introduced by the dashboard (Phase 3B)
 
 The dashboard stores the access and refresh tokens in `localStorage`, because the API

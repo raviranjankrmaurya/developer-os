@@ -151,6 +151,19 @@ decoding it. An unknown template slug is a 400, not a silent fallback.
 `PUT /api/v1/me/template` answers **402 Payment Required** when the template is paid and the caller
 has no live entitlement.
 
+## 3e. AI Studio (Phase 7)
+
+| Method | Path | Access |
+|---|---|---|
+| POST | `/api/v1/me/ai/suggestions` | authenticated, body `{ feature, targetId? }` |
+| GET | `/api/v1/me/ai/suggestions` | authenticated — every draft and its status |
+| POST | `/api/v1/me/ai/suggestions/{id}/accept` | authenticated — applies the draft |
+| POST | `/api/v1/me/ai/suggestions/{id}/discard` | authenticated |
+| GET | `/api/v1/me/ai/usage` | authenticated — used today, daily limit, cost |
+
+Features: `PROFILE_BIO`, `PROFILE_HEADLINE`, `PROJECT_DESCRIPTION`. The quota is 20 per 24 hours by
+default and answers **429** when exhausted.
+
 ## 4. Admin endpoints (`/api/admin/**`)
 
 | Area | Endpoints |
