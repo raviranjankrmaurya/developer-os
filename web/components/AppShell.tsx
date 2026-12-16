@@ -8,6 +8,7 @@ import {
   BadgeCheck,
   BookOpen,
   Briefcase,
+  CreditCard,
   FolderKanban,
   LayoutDashboard,
   LogOut,
@@ -33,6 +34,7 @@ const NAV = [
   { href: '/dashboard/certifications', label: 'Certifications', icon: BadgeCheck },
   { href: '/dashboard/design', label: 'Design', icon: Palette },
   { href: '/dashboard/publish', label: 'Publishing', icon: Rocket },
+  { href: '/dashboard/billing', label: 'Billing', icon: CreditCard },
 ];
 
 export function AppShell({ title, children }: { title: string; children: ReactNode }) {

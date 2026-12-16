@@ -14,6 +14,7 @@ const TITLES: Record<string, string> = {
   '/dashboard/certifications': 'Certifications',
   '/dashboard/design': 'Design',
   '/dashboard/publish': 'Publishing',
+  '/dashboard/billing': 'Billing',
 };
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
