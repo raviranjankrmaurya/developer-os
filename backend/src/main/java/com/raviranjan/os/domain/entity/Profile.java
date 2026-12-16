@@ -9,6 +9,11 @@ import java.util.List;
 @Table(name = "profiles")
 public class Profile extends BaseEntity {
 
+    /** Owning user. Nullable only until the legacy single-tenant rows are back-filled. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
+
     @Column(name = "full_name", nullable = false, length = 150)
     private String fullName;
 
@@ -70,4 +75,7 @@ public class Profile extends BaseEntity {
     public void setSystemStatus(String systemStatus) { this.systemStatus = systemStatus; }
     public List<SocialLink> getSocialLinks() { return socialLinks; }
     public void setSocialLinks(List<SocialLink> socialLinks) { this.socialLinks = socialLinks; }
+
+    public User getUser() { return user; }
+    public void setUser(User user) { this.user = user; }
 }

@@ -11,6 +11,12 @@ import java.util.UUID;
 @Repository
 public interface SkillRepository extends JpaRepository<Skill, UUID> {
     List<Skill> findByCategoryIdOrderByDisplayOrderAsc(UUID categoryId);
+
+    List<Skill> findByUserIdOrderByDisplayOrderAsc(UUID userId);
+
+    Optional<Skill> findByIdAndUserId(UUID id, UUID userId);
+
+    Optional<Skill> findByUserIdAndNameIgnoreCase(UUID userId, String name);
     List<Skill> findByFeaturedTrueOrderByDisplayOrderAsc();
     Optional<Skill> findByNameIgnoreCase(String name);
     boolean existsByName(String name);

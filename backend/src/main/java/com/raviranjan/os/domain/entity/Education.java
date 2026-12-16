@@ -8,6 +8,11 @@ import java.time.LocalDate;
 @Table(name = "education")
 public class Education extends BaseEntity {
 
+    /** Owning user. Nullable only until the legacy single-tenant rows are back-filled. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
+
     @Column(nullable = false, length = 200)
     private String institution;
 
@@ -48,4 +53,7 @@ public class Education extends BaseEntity {
     public void setDescription(String description) { this.description = description; }
     public int getDisplayOrder() { return displayOrder; }
     public void setDisplayOrder(int displayOrder) { this.displayOrder = displayOrder; }
+
+    public User getUser() { return user; }
+    public void setUser(User user) { this.user = user; }
 }

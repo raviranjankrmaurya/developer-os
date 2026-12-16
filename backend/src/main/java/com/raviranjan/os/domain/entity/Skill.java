@@ -14,7 +14,12 @@ public class Skill extends BaseEntity {
     @JoinColumn(name = "category_id", nullable = false)
     private SkillCategory category;
 
-    @Column(nullable = false, unique = true, length = 100)
+    /** Owning user. Nullable only until the legacy single-tenant rows are back-filled. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
+
+    @Column(nullable = false, length = 100)
     private String name;
 
     @Column(columnDefinition = "TEXT")
@@ -56,4 +61,7 @@ public class Skill extends BaseEntity {
     public void setYearsExperience(BigDecimal yearsExperience) { this.yearsExperience = yearsExperience; }
     public Set<Project> getRelatedProjects() { return relatedProjects; }
     public void setRelatedProjects(Set<Project> relatedProjects) { this.relatedProjects = relatedProjects; }
+
+    public User getUser() { return user; }
+    public void setUser(User user) { this.user = user; }
 }
