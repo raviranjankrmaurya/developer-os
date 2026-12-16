@@ -14,6 +14,14 @@
 [[plugins]]
   package = "@netlify/plugin-nextjs"
 
+# HTML documents must never be cached. A cached document is how a finished deploy keeps showing the
+# previous page — which is exactly what a stale verification screen looks like from the browser.
+# Hashed assets under /_next/static keep their own immutable headers from the Next runtime.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
 # The browser talks to the Spring Boot API on another host. Point NEXT_PUBLIC_API_BASE at it and
 # this block is unnecessary; it exists for the case where you would rather keep the calls
 # same-origin. If you use it, set the backend URL below and add the Netlify origin to
