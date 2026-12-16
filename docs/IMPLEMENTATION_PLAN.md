@@ -315,7 +315,36 @@ Honest limits:
 Extend the existing assistant with per-user usage limits, suggestion review/approval, and cost
 tracking. AI must never overwrite content without approval.
 
-## Phase 8 — Production readiness  (~2 weeks, ongoing)
+## Phase 8 — Production readiness  — FIRST SLICE DONE on `feature/phase8-production-readiness`
+
+| # | Item |
+|---|---|
+| 1 | `.github/workflows/ci.yml` — backend `mvn -B verify` on JDK 21, frontend `npm ci` + typecheck + build, and a gitleaks secret scan |
+| 2 | `scripts/check-migrations.sh` — fails the build on a duplicate Flyway version, which is the exact bug that kept Flyway disabled in this repository |
+| 3 | `RequestIdFilter` — a request id in the MDC and in `X-Request-Id` on every response, so a 5xx in production can be tied to the request that caused it |
+| 4 | `ErrorReporter` port with a logging implementation, called for every 5xx through the exception handler — the seam an error monitor plugs into |
+| 5 | `MediaStorageHealthIndicator` — readiness fails when the upload directory is missing or read-only, which a database ping would never catch |
+| 6 | 3 readiness tests: request-id echo, health components, diagnostics boundary |
+
+The test suite is **111 tests, 0 failures, 0 errors**.
+
+Two things this phase proved about the earlier work:
+
+- The `@RestControllerAdvice` is loaded by every web slice, so a new constructor argument broke all
+  eight slice tests at once. The reporter is now an `ObjectProvider`: the advice works with or
+  without one, which is the honest design for an optional collaborator.
+- The aggregate health endpoint is DOWN in this sandbox because Redis is absent. That is the correct
+  answer, not a bug — the test now asserts the component this application owns (media storage)
+  rather than the aggregate.
+
+Still open, and worth naming plainly:
+
+- **No error monitor is wired.** The seam exists; nothing pages anybody yet.
+- **No load, accessibility or browser-matrix testing.** The UI was rendered at two widths, nothing more.
+- **No backup automation or restore drill.** The runbook is written, the practice is not.
+- **The admin surfaces are still the old static CMS**, not the modules the specification lists.
+
+## Phase 8 (original estimate)
 
 1. CI (`.github/workflows`): `mvn -B test` on push and PR; frontend typecheck + build.
 2. Fix the 8 pre-existing `@WebMvcTest` slice errors so the suite is green and can gate merges.

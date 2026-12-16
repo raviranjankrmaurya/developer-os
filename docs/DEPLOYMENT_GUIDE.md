@@ -166,11 +166,37 @@ The AI Studio and the public assistant share the same key and the same `ai_confi
 they are separate code paths: the assistant answers visitors, the studio drafts content for the
 owner.
 
+## 4h. CI and the checks it runs
+
+`.github/workflows/ci.yml` runs on every push to `main` or `feature/**` and on every pull request:
+
+| Job | What it proves |
+|---|---|
+| Backend | `bash scripts/check-migrations.sh` then `mvn -B verify` on JDK 21 |
+| Frontend | `npm ci`, `tsc --noEmit`, `next build` |
+| Secret scan | gitleaks over the full history |
+
+The frontend build runs with `API_BASE` pointing at a dead address on purpose: the public routes are
+dynamic, so a build must never depend on a running backend. If that ever changes, CI will say so.
+
+Run the migration check locally before touching `db/migration`:
+
+```bash
+bash scripts/check-migrations.sh
+```
+
 ## 5. Health, readiness, liveness
 
 Spring Actuator is present. In `prod` only `health` is exposed, with details hidden, and probes are
 enabled: `/actuator/health`, `/actuator/health/liveness`, `/actuator/health/readiness`.
 Render should use `/actuator/health` as its health check path.
+
+Components include `db`, `redis`, `diskSpace` and `mediaStorage`. The last one is this application's
+own: it fails when `APP_MEDIA_ROOT` is missing or not writable, so a broken upload path is caught by
+the health check rather than by the first user who tries to add a photo.
+
+Every response carries `X-Request-Id`; the same value appears in the log line for that request.
+Ask for it when someone reports an error.
 
 ## 6. Logging and monitoring
 

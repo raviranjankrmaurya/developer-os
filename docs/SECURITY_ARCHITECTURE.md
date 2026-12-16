@@ -171,6 +171,19 @@ Two further fixes made in this phase, both found in the audit and now closed:
 | Medium | `GET /api` published the database mode and row counts to anyone | Diagnostics are returned only outside the `prod` profile |
 | Medium | "The primary administrator" was `findAll().findFirst()` — with more than one admin row the credential-recovery OTP could be checked against a different account on each call | Ordered by creation time, deterministically |
 
+## 3h. What Phase 8 added
+
+- **CI on every push and pull request**, including a secret scan. Before this, nothing ran the tests
+  except a human.
+- **A duplicate-migration gate.** `scripts/check-migrations.sh` runs in CI, because two V5 files once
+  made Flyway refuse to start and the schema quietly moved to Hibernate DDL.
+- **Request correlation.** Every response carries `X-Request-Id` and the same id is in the log line,
+  so a user reporting "it broke" can hand over a value that finds the error.
+- **One reporting seam for 5xx.** Every unexpected error passes through `ErrorReporter`; the default
+  implementation logs, and an error monitor is another bean.
+- **Storage readiness.** The health endpoint fails when uploads cannot be written, instead of
+  reporting healthy while every image upload 500s.
+
 ## 4a. Known weakness introduced by the dashboard (Phase 3B)
 
 The dashboard stores the access and refresh tokens in `localStorage`, because the API
