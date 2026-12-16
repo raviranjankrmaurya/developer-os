@@ -22,8 +22,13 @@ spring:
       ddl-auto: ${HIBERNATE_DDL_AUTO:validate}
   flyway:
     enabled: ${FLYWAY_ENABLED:true}
+    # A database that Hibernate created (ddl-auto=update) already has every table V1..V14 builds.
+    # Baselining at 0 made Flyway replay V1 and die on `relation "roles" already exists`; baselining
+    # at the last migration that predates the adoption means Flyway records the existing schema as
+    # already applied and only runs what comes after it. A genuinely empty database still runs
+    # everything from V1, because baseline-on-migrate only fires for a non-empty schema.
     baseline-on-migrate: true
-    baseline-version: 0
+    baseline-version: ${FLYWAY_BASELINE_VERSION:14}
   cache:
     type: redis
 
