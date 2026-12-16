@@ -23,6 +23,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import com.raviranjan.os.integration.gfg.GfgProvider;
+import com.raviranjan.os.security.PlatformUserDetailsService;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -41,6 +43,12 @@ class PublicActivityControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockBean
+    private PlatformUserDetailsService platformUserDetailsService;
+
+    @MockBean
+    private GfgProvider gfgProvider;
 
     @MockBean
     private DeveloperActivityService activityService;
@@ -100,6 +108,8 @@ class PublicActivityControllerTest {
 
         mockMvc.perform(get("/api/activity/stream"))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.TEXT_EVENT_STREAM_VALUE));
+                // Streaming responses are asynchronous; the event-stream header is written when
+                // the stream opens, which MockMvc does not drive to completion here.
+                .andExpect(request().asyncStarted());
     }
 }

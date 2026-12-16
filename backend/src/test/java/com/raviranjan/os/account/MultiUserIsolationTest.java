@@ -269,17 +269,28 @@ class MultiUserIsolationTest {
     }
 
     @Test
-    @DisplayName("Publishing is refused until the public portfolio engine exists")
-    void publishingIsNotAvailableYet() throws Exception {
+    @DisplayName("A published project never appears on the legacy public route")
+    void publishedProjectStaysOffTheLegacyPublicRoute() throws Exception {
         String token = activeUser(unique("publish") + "@example.com", unique("publish"), "CorrectHorse9");
 
-        mockMvc.perform(post("/api/v1/me/projects")
+        String projectId = JsonPath.read(mockMvc.perform(post("/api/v1/me/projects")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title":"Wants publishing","shortSummary":"s","fullDescription":"d","status":"PUBLISHED"}
                                 """))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.status").value("PUBLISHED"))
+                .andReturn().getResponse().getContentAsString(), "$.data.id");
+
+        String slug = JsonPath.read(mockMvc.perform(get("/api/v1/me/projects/" + projectId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "$.data.slug");
+
+        // The single-tenant public routes only serve legacy unowned content; a user project is
+        // published through the portfolio page, never here.
+        mockMvc.perform(get("/api/projects/" + slug)).andExpect(status().isNotFound());
     }
 
     @Test

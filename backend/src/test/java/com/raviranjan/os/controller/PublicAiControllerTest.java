@@ -14,6 +14,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import com.raviranjan.os.security.PlatformUserDetailsService;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
@@ -30,6 +31,9 @@ class PublicAiControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockBean
+    private PlatformUserDetailsService platformUserDetailsService;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -54,7 +58,7 @@ class PublicAiControllerTest {
                 "sess-999"
         );
 
-        when(aiService.ask(any(AiChatRequest.class), any())).thenReturn(mockResponse);
+        when(aiService.ask(any(AiChatRequest.class), any(), any())).thenReturn(mockResponse);
 
         mockMvc.perform(post("/api/ai/chat")
                         .contentType(MediaType.APPLICATION_JSON)

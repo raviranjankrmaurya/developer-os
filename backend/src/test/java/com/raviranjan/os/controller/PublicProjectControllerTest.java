@@ -15,6 +15,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import com.raviranjan.os.security.PlatformUserDetailsService;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
@@ -32,6 +33,9 @@ class PublicProjectControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockBean
+    private PlatformUserDetailsService platformUserDetailsService;
 
     @MockBean
     private ProjectService projectService;
