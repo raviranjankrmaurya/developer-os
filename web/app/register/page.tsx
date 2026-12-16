@@ -2,12 +2,22 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { useState } from 'react';
 import { auth as authApi, ApiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { Alert, Button, Card, Field, TextInput } from '@/components/ui';
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { user, loading } = useAuth();
+
+  // Guest-only screen: a signed-in visitor belongs in the dashboard.
+  useEffect(() => {
+    if (!loading && user) {
+      router.replace('/dashboard');
+    }
+  }, [loading, user, router]);
   const [form, setForm] = useState({ email: '', username: '', password: '', displayName: '' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
