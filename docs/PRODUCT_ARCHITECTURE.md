@@ -1,126 +1,92 @@
 # Product Architecture — Raviranjan.OS
 
-Status: Phase 0 audit of `main` @ `3a5a2ac`, before Phase 1 changes.
-Every statement below was read from the code, not from the README.
+Phase 0 document. Everything here was read from the code in this repository at `3a5a2ac`.
+No code was changed in this phase.
 
-## 1. What the repository actually is today
+## 1. What exists today
 
-A **single-tenant personal developer platform**: one public portfolio + one admin CMS + a set of
-external telemetry integrations. It is not a multi-user product, and it is not a portfolio *builder*.
+A **single-owner developer operating system**: one administrator owns the only portfolio in the
+system, edits it through an admin CMS, and the public site renders that one person's content.
 
 | Layer | Reality |
 |---|---|
-| Backend | Spring Boot 3.3.4, Java 21, 252 source files, ~18,300 lines |
-| Persistence | PostgreSQL via Spring Data JPA, 42 entities, 21 repositories |
-| Cache / events | Redis (cache + SSE pub/sub) |
-| Frontend | Static HTML + vanilla JS served by `frontend/server.js` (Node, no framework), ~11,500 lines in `public/` |
-| Deployment | Backend on Render, frontend on Vercel, Neon PostgreSQL, Upstash Redis |
-| Tests | 16 test classes, 53 tests, no CI workflow |
-| Migrations | 8 Flyway files, **Flyway disabled**, schema owned by `hibernate.ddl-auto: update` |
+| Public site | `frontend/public/index.html` + `main_app.js` (1,111 + ~5,000 lines): one hand-built portfolio page, dark/light, no template concept (`grep -c template main_app.js` → 0) |
+| Admin panel | `frontend/public/admin_cms.html` + `admin_app.js` (2,721 lines): **25 views** — dashboard telemetry, profile, homepage builder, site settings, projects, project editor, lab, skills, career, achievements, DSA, writing, research, integrations, CRM, analytics, audit log |
+| Backend | Spring Boot 3.3.4 / Java 21: **21 controllers**, **42 entities**, **18 `/api/admin/**` endpoints**, 16 test classes |
+| Auth | `AdminUser` only. There is no `User` entity and **no registration endpoint** (`AuthController` has login and refresh, not signup). Refresh tokens exist |
+| Data ownership | **None.** No content table has an owner column; every row belongs to "the site" |
+| Migrations | 8 files, V1–V7 — **with two `V5` files**: `V5__contact_intelligence_and_moderation.sql` and `V5__enhanced_notifications_and_events.sql` |
+| Cache | Redis, optional (`spring.cache.type` falls back to an in-process cache) |
+| Deploy | `docker-compose.yml`, Dockerfile, Render/Vercel; frontend is static files |
 
-### Two frontends now exist (Phase 3B)
+## 2. Target product
 
-- `frontend/` — the deployed static site (HTML + vanilla JS + `server.js`). Unchanged.
-- `web/` — the new Next.js App Router + TypeScript dashboard for portfolio owners. It is not
-  deployed yet; `frontend/` remains the live surface until the cutover.
+A **multi-user SaaS** with three distinct surfaces:
 
-### The original frontend is not React/Next.js
+1. **User dashboard** — the current admin panel, re-scoped so each user sees only their own rows.
+   Same look, same modules, one account per person.
+2. **Public portfolio** at `/u/{username}` — the current public site becomes the **first template**.
+   A user picks a template in Settings → Templates and their content is re-rendered; the data never
+   moves.
+3. **Platform admin** at `/super-admin` — a separate surface for the product owner: list users,
+   suspend, change role, see plans and usage. Not reachable by an ordinary user.
 
-`frontend/package.json` has no `next`, `react` or `typescript` dependency. It declares only
-`clsx` and `tailwind-merge`, and its `dev`/`start` script runs `node server.js`, a hand-written
-static file server. `frontend/app/(admin)/admin/page.tsx` and `layout.tsx` are orphaned: nothing
-builds or serves them. Any plan that assumes a Next.js app directory is wrong.
+Billing, marketplace and AI quotas come **after** ownership and security are correct.
 
-### Request paths today
+## 3. Gap analysis
 
-```
-Browser ──> Vercel (static + /api/* rewrite) ──> Render (Spring Boot) ──> Neon PostgreSQL
-                                                        │                 └─> Upstash Redis
-                                                        ├─> GitHub / LeetCode / GFG APIs (sync worker)
-                                                        └─> Google Gemini (AI assistant)
-```
+### 3.1 Blocking defects (must be fixed before anything ships)
 
-`frontend/vercel.json` rewrites `/api/:path*` to a hardcoded Render hostname
-(`raviranjan-os-backend.onrender.com`). There is also a self-hosted path: `docker-compose.yml`
-runs `postgres`, `redis`, `backend`, `frontend`.
+| # | Defect | Evidence | Why it blocks |
+|---|---|---|---|
+| B1 | **Duplicate Flyway version** | `V5__contact_intelligence_and_moderation.sql` and `V5__enhanced_notifications_and_events.sql` | Flyway refuses to start: `Found more than one migration with version 5`. The schema can never be managed by migrations until this is resolved |
+| B2 | **Default JWT secret committed** | `application.yml:52` — `secret: ${JWT_SECRET:404E635266556A58…}` | Anyone with the repository can mint a valid token for any deployment that did not override `JWT_SECRET` |
+| B3 | **Default database password** | `application.yml:19` — `${SPRING_DATASOURCE_PASSWORD:postgrespassword}` | A misconfigured deploy silently starts against a guessable password |
+| B4 | **CORS defaults to `*`** | `SecurityConfig:38` — `@Value("${app.cors.allowed-origins:*}")` | Any origin can call the API with credentials |
+| B5 | **No user model** | only `AdminUser` + `AdminCredentialOtp` | There is nobody to own content, so multi-tenancy cannot begin |
 
-## 2. Module map (packages as they exist)
+### 3.2 Multi-user gaps
 
-`auth` · `config` · `controller` · `domain/entity` · `domain/enums` · `dto/*` · `event` · `exception`
-· `integration/{github,leetcode,gfg,whatsapp}` · `mapper` · `realtime` · `repository` · `security`
-· `service` + `service/impl` · `service/notification` · `ai`
+| Area | State | Work needed |
+|---|---|---|
+| Registration, email verification, password reset | absent | new account module |
+| Owner column on content | absent on all 42 entities | `user_id` on every content table + backfill for the existing owner |
+| Admin panel scoping | 18 `/api/admin/**` endpoints are global | either scope them or add `/api/v1/me/**` and rewire the panel |
+| Public site | one hardcoded person | resolve portfolio by username, render from that user's rows |
+| Template switching | none | template registry + per-user selection + renderer |
+| Super-admin | none | separate role, separate surface, user management |
 
-The spec asks for modules named `profiles`, `portfolio`, `projects`, `templates`, `publishing`,
-`billing`, `subscriptions`, `entitlements`, `media`, `analytics`, `admin`, `audit`, `users`.
-Of these, only `analytics` (events), `admin` (controllers) and `audit` (logs) exist in any form.
-`templates`, `publishing`, `billing`, `subscriptions`, `entitlements` and `media` do not exist at all.
+### 3.3 Security issues beyond the blockers
 
-## 3. The structural gap that defines Phase 2–4
+- **No rate limiting** on login or the public AI endpoints.
+- **No ownership checks anywhere** — by construction, because there is no owner.
+- **Admin panel is a single credential**: one account, no roles, no audit of who changed what
+  beyond `AuditAspect`.
+- **Contact/CRM data** (`ContactInquiry`) is global and will leak between users the moment there is
+  more than one.
+- **No account enumeration protection** to review in login (single account today, so it was never a
+  concern).
+- **Credentials stored via `CredentialEncryptionService`** — needs a review of the key source before
+  users store their own integration tokens.
 
-There is **no user_id anywhere in the entity layer**. Verified by search across
-`domain/entity/`: zero owner columns, zero `@ManyToOne` to a user.
+### 3.4 Quality
 
-Consequences:
+- 16 test classes for 42 entities and 21 controllers — thin coverage, and none of it about ownership
+  because ownership does not exist.
+- Frontend is 11.5k lines of vanilla JS in two files; no component boundaries, no tests.
+- `docs/BACKEND_REVIEW.md` and `docs/CACHE_ARCHITECTURE.md` predate this phase and describe the
+  single-owner design.
 
-1. `Profile` is a singleton row. `ProfileController.getPublicProfile()` returns *the* profile.
-2. `Project`, `Experience`, `Education`, `Skill`, `Achievement`, `Certification`, `Article`,
-   `Research`, `LabExperiment` are global tables with no owner.
-3. The only account entity is `AdminUser` — an administrator, not a user.
-4. Public routes (`/api/projects`, `/api/profile`, ...) are global reads, and admin routes are
-   global writes. Nothing is scoped, so nothing can be isolated.
+## 4. Design decisions this phase proposes
 
-This is why "make it multi-user" is not a refactor: it is a new foundation (users, ownership,
-scoping, publishing) with the existing tables re-parented onto it.
-
-## 4. Feature inventory against the specification
-
-| Spec area | State in repo |
-|---|---|
-| Public portfolio | Exists, single-tenant, hardcoded design |
-| Admin CMS | Exists and is substantial (projects, articles, research, lab, skills, career, CRM, integrations, AI config) |
-| Auth | Single admin, JWT + refresh, OTP credential recovery, rate limiting, lockout |
-| Multi-user accounts | Absent |
-| User dashboard | Absent (admin CMS only) |
-| `/u/{username}` public engine | Absent |
-| Templates / marketplace | Absent |
-| Billing / subscriptions / entitlements | Absent |
-| Media library | Partial: URL fields only, no upload pipeline |
-| SEO | Partial: per-page metadata in HTML, no per-portfolio generation, no sitemap |
-| Analytics | Event tracking exists; dashboards are admin-only |
-| AI | Exists: Gemini-backed RAG assistant over portfolio content, streaming, query logs |
-| Super admin panel | Exists as `/admin` (`admin_cms.html`) |
-| Audit logs | Exists (`AuditLog`, `AuditAspect`) |
-
-## 5. Target architecture (recommended)
-
-Keep the modular monolith. Do not rewrite the backend.
-
-```
-com.raviranjan.os
-  platform/        # cross-cutting: security, audit, tenancy, config
-  identity/        # users, roles, permissions, sessions, verification
-  portfolio/       # profile, projects, experience, education, skills, achievements, media
-  publishing/      # drafts, versions, publications, public renderer, SEO
-  templates/       # registry, versions, compatibility
-  billing/         # plans, purchases, subscriptions, entitlements, webhooks
-  admin/           # super-admin modules
-  ai/              # existing assistant, extended with usage limits
-```
-
-Frontend: **migrate to Next.js App Router + TypeScript as a deliberate project** (see
-IMPLEMENTATION_PLAN.md, Phase 3). Reason: per-user public portfolios need server-side rendering
-and per-request metadata (`generateMetadata`, Open Graph, structured data, sitemap), which the
-current static `index.html` + client-rendered JS cannot provide. The existing design system
-(`design-system.css` tokens) is ported, not thrown away, and the original portfolio becomes the
-first template.
-
-## 6. Known architectural liabilities (not fixed in Phase 1)
-
-1. `DatabaseSeeder` executes raw PostgreSQL DDL through `JdbcTemplate` at every startup — a
-   parallel schema-management path that competes with Flyway.
-2. `DataSourceConfig` builds its own `@Primary` DataSource, bypassing `spring.datasource.*`, and
-   reads `.env` / `config.env` files from disk at runtime.
-3. The frontend is duplicated: `frontend/public/*` and `backend/src/main/resources/static/*`
-   hold copies of the same JS.
-4. No CI: nothing runs the tests on push.
-5. No pagination standard; several admin endpoints return unbounded collections.
+1. **Reuse, do not rewrite.** The admin panel becomes the user dashboard with its markup intact;
+   only the fetch URLs and the auth guard change. The public site becomes template `reference`.
+2. **Ownership is enforced in the service layer, from the authenticated principal.** No endpoint
+   accepts a `userId` from the request body.
+3. **A foreign row answers 404, not 403** — the API should not confirm that somebody else's row
+   exists.
+4. **Publishing is a snapshot.** A user's public page renders from a stored snapshot, so editing a
+   draft never changes what a visitor sees, and unpublishing is one operation.
+5. **Two separate admin concepts.** The platform operator (`ROLE_SUPER_ADMIN`) is not a portfolio
+   user with extra menus; it is a different surface with different data.
+6. **Billing last.** Entitlements are meaningless until ownership is correct.
