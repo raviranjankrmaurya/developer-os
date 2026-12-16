@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { api, ApiError, type Profile, type SocialLink } from '@/lib/api';
+import { api, ApiError, getAccessToken, type Profile, type SocialLink } from '@/lib/api';
+import { uploadMedia } from '@/lib/media';
 import { Alert, Button, Card, CardHeader, Field, Spinner, TextArea, TextInput } from '@/components/ui';
 import { PageHead } from '@/components/AppShell';
 
@@ -27,6 +28,8 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -91,6 +94,22 @@ export default function ProfilePage() {
     }
   };
 
+  const uploadAvatar = async (file?: File) => {
+    if (!file) return;
+    setUploading(true);
+    setError(null);
+    setSaved(false);
+    try {
+      const asset = await uploadMedia(file, 'AVATAR', getAccessToken());
+      setProfile((current) => ({ ...current, avatarUrl: asset.url }));
+      setNotice('Photo uploaded. Save the profile to keep it.');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not upload that image.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const updateLink = (index: number, key: keyof SocialLink, value: string) =>
     setLinks((current) => current.map((link, i) => (i === index ? { ...link, [key]: value } : link)));
 
@@ -103,6 +122,7 @@ export default function ProfilePage() {
       <form className="stack" onSubmit={submit}>
         {error ? <Alert>{error}</Alert> : null}
         {saved ? <Alert tone="success">Profile saved.</Alert> : null}
+        {notice ? <Alert tone="info">{notice}</Alert> : null}
 
         <Card>
           <CardHeader title="Identity" subtitle="Name, headline and biography." />
@@ -122,8 +142,24 @@ export default function ProfilePage() {
             <Field label="Current focus">
               <TextInput value={profile.currentFocus ?? ''} onChange={update('currentFocus')} />
             </Field>
-            <Field label="Profile photo URL">
-              <TextInput value={profile.avatarUrl ?? ''} onChange={update('avatarUrl')} placeholder="https://" />
+            <Field label="Profile photo" hint="Upload a PNG, JPEG or WebP up to 5 MB, or paste a URL.">
+              <div className="row">
+                <TextInput
+                  value={profile.avatarUrl ?? ''}
+                  onChange={update('avatarUrl')}
+                  placeholder="https://"
+                  style={{ flex: '1 1 200px' }}
+                />
+                <label className="btn btn-ghost" style={{ cursor: uploading ? 'wait' : 'pointer' }}>
+                  {uploading ? 'Uploading…' : 'Upload'}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    hidden
+                    onChange={(event) => void uploadAvatar(event.target.files?.[0])}
+                  />
+                </label>
+              </div>
             </Field>
             <Field label="Resume URL">
               <TextInput value={profile.resumeUrl ?? ''} onChange={update('resumeUrl')} placeholder="https://" />

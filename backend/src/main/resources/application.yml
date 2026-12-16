@@ -9,6 +9,11 @@ spring:
     name: raviranjan-os-backend
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
+
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   threads:
     virtual:
       enabled: true
@@ -54,6 +59,10 @@ spring:
 app:
   # Portfolio-owner accounts. Verification and reset links are written to the log by the default
   # EmailSender until a mail provider is configured.
+  media:
+    # Local storage is the default so uploads work with no external account. A multi-instance
+    # deployment must use object storage (see docs/DEPLOYMENT_GUIDE.md).
+    root: ${APP_MEDIA_ROOT:./data/media}
   auth:
     public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:3000}
     expose-tokens-in-response: ${APP_AUTH_EXPOSE_TOKENS:false}
