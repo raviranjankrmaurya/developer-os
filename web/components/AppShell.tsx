@@ -15,6 +15,7 @@ import {
   Palette,
   Rocket,
   Sparkles,
+  Wand2,
   UserRound,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
@@ -33,6 +34,7 @@ const NAV = [
   { href: '/dashboard/achievements', label: 'Achievements', icon: Award },
   { href: '/dashboard/certifications', label: 'Certifications', icon: BadgeCheck },
   { href: '/dashboard/design', label: 'Design', icon: Palette },
+  { href: '/dashboard/ai', label: 'AI Studio', icon: Wand2 },
   { href: '/dashboard/publish', label: 'Publishing', icon: Rocket },
   { href: '/dashboard/billing', label: 'Billing', icon: CreditCard },
 ];
