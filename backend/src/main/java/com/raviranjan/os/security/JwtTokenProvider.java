@@ -80,6 +80,7 @@ public class JwtTokenProvider {
 
         return Jwts.builder()
                 .subject(userPrincipal.getId().toString())
+                .claim("typ", "admin")
                 .claim("username", userPrincipal.getUsername())
                 .claim("email", userPrincipal.getEmail())
                 .claim("roles", roles)
@@ -87,6 +88,32 @@ public class JwtTokenProvider {
                 .expiration(expiryDate)
                 .signWith(key)
                 .compact();
+    }
+
+    /** Access token for a portfolio owner. The {@code typ} claim keeps the two identities apart. */
+    public String generateUserAccessToken(AppUserPrincipal principal) {
+        Date now = new Date();
+        Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
+        String roles = principal.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .collect(Collectors.joining(","));
+        return Jwts.builder()
+                .subject(principal.getId().toString())
+                .claim("typ", "user")
+                .claim("username", principal.getUsername())
+                .claim("email", principal.getEmail())
+                .claim("roles", roles)
+                .issuedAt(now)
+                .expiration(expiryDate)
+                .signWith(key)
+                .compact();
+    }
+
+    /** Returns "admin", "user", or null for legacy tokens issued before identity types existed. */
+    public String getTokenType(String token) {
+        Claims claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+        Object typ = claims.get("typ");
+        return typ == null ? null : typ.toString();
     }
 
     public String generateRefreshToken(UserPrincipal userPrincipal) {

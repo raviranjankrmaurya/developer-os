@@ -52,6 +52,15 @@ spring:
 
 # App Configuration
 app:
+  # Portfolio-owner accounts. Verification and reset links are written to the log by the default
+  # EmailSender until a mail provider is configured.
+  auth:
+    public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:3000}
+    expose-tokens-in-response: ${APP_AUTH_EXPOSE_TOKENS:false}
+  # The GET tunnel forwards arbitrary methods/paths through a servlet forward, which bypasses the
+  # security filter chain. Development only; administrators only.
+  dev-tunnel:
+    enabled: ${APP_DEV_TUNNEL_ENABLED:false}
   # First administrator. No account is created unless ADMIN_BOOTSTRAP_PASSWORD is supplied.
   bootstrap:
     admin:

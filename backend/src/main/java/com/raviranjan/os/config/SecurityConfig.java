@@ -81,6 +81,19 @@ public class SecurityConfig {
                 // Session-bearing auth endpoints require a valid token.
                 auth.requestMatchers("/api/v1/auth/me", "/api/v1/auth/change-password").authenticated();
 
+                // Portfolio-owner identity: registration and recovery are public, the rest is not.
+                auth.requestMatchers(
+                        "/api/v1/account/register",
+                        "/api/v1/account/verify-email",
+                        "/api/v1/account/resend-verification",
+                        "/api/v1/account/login",
+                        "/api/v1/account/refresh",
+                        "/api/v1/account/forgot-password",
+                        "/api/v1/account/reset-password"
+                ).permitAll();
+                auth.requestMatchers("/api/v1/account/**").authenticated();
+                auth.requestMatchers("/api/v1/me/**").authenticated();
+
                 // Public site assets and the public read-only API.
                 auth.requestMatchers(
                     "/",

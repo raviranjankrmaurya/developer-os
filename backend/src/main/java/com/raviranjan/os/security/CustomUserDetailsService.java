@@ -33,21 +33,15 @@ public class CustomUserDetailsService implements UserDetailsService {
         return UserPrincipal.create(user);
     }
 
+    /**
+     * Administrator lookup by exact id. There is deliberately no "first administrator" fallback:
+     * resolving an unknown id to somebody else is how a privilege-escalation bug is written.
+     * Token-to-identity resolution lives in {@link PlatformUserDetailsService}.
+     */
     public UserDetails loadUserById(UUID id) {
         AdminUser user = adminUserRepository.findById(id)
-                .orElseGet(() -> adminUserRepository.findAll().stream()
-                        .filter(u -> u.getDeletedAt() == null)
-                        .findFirst()
-                        .orElseThrow(() -> new UsernameNotFoundException("User not found with id: " + id)));
-
-        return UserPrincipal.create(user);
-    }
-
-    public UserDetails loadPrimaryAdmin() {
-        AdminUser user = adminUserRepository.findAll().stream()
                 .filter(u -> u.getDeletedAt() == null)
-                .findFirst()
-                .orElseThrow(() -> new UsernameNotFoundException("No active admin user found"));
+                .orElseThrow(() -> new UsernameNotFoundException("No administrator with id: " + id));
         return UserPrincipal.create(user);
     }
 }

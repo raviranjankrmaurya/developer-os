@@ -3,6 +3,9 @@ app:
   security:
     allow-default-jwt-secret: true
 
+  auth:
+    expose-tokens-in-response: ${APP_AUTH_EXPOSE_TOKENS:true}
+
 spring:
   flyway:
     enabled: false

@@ -33,12 +33,20 @@ import java.util.concurrent.ConcurrentHashMap;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider tokenProvider;
-    private final CustomUserDetailsService customUserDetailsService;
+    private final PlatformUserDetailsService platformUserDetailsService;
     private final Map<String, String[]> tunnelChunks = new ConcurrentHashMap<>();
 
-    public JwtAuthenticationFilter(JwtTokenProvider tokenProvider, CustomUserDetailsService customUserDetailsService) {
+    /**
+     * The GET-tunnel replays an arbitrary method/path through a servlet forward, which does not
+     * re-enter the security filter chain. It is therefore an authorization bypass by construction
+     * and is disabled unless explicitly enabled for local development.
+     */
+    @org.springframework.beans.factory.annotation.Value("${app.dev-tunnel.enabled:false}")
+    private boolean devTunnelEnabled;
+
+    public JwtAuthenticationFilter(JwtTokenProvider tokenProvider, PlatformUserDetailsService platformUserDetailsService) {
         this.tokenProvider = tokenProvider;
-        this.customUserDetailsService = customUserDetailsService;
+        this.platformUserDetailsService = platformUserDetailsService;
     }
 
     @Override
@@ -50,18 +58,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             if (StringUtils.hasText(jwt) && tokenProvider.validateToken(jwt)) {
                 String userId = tokenProvider.getUserIdFromJWT(jwt);
-                try {
-                    userDetails = customUserDetailsService.loadUserById(UUID.fromString(userId));
-                } catch (Throwable ignored) {
-                    try {
-                        userDetails = customUserDetailsService.loadPrimaryAdmin();
-                    } catch (Throwable ignored2) {}
-                }
+                String tokenType = tokenProvider.getTokenType(jwt);
+                // No fallback: an unknown subject resolves to no identity at all.
+                userDetails = platformUserDetailsService.loadById(UUID.fromString(userId), tokenType);
             }
 
             String uri = request.getRequestURI();
-            // If valid JWT is present, userDetails is already set.
-            // Only allow unauthenticated requests for public APIs or login/auth endpoints.
 
             if (userDetails != null) {
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
@@ -70,8 +72,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             }
 
-            // Native GET /api/__tunnel handler in Spring Boot (works on both Port 8080 and Port 3000)
+            // Native GET /api/__tunnel handler (development only, administrators only).
             if (uri != null && uri.startsWith("/api/__tunnel")) {
+                if (!devTunnelEnabled) {
+                    response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                    return;
+                }
+                if (!isCurrentPrincipalAdmin()) {
+                    response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                    return;
+                }
                 handleGetTunnel(request, response);
                 return;
             }
@@ -80,6 +90,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isCurrentPrincipalAdmin() {
+        org.springframework.security.core.Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return false;
+        }
+        return authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()) || "ROLE_SUPER_ADMIN".equals(a.getAuthority()));
     }
 
     private void handleGetTunnel(HttpServletRequest request, HttpServletResponse response)
@@ -119,6 +139,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String targetPath = request.getParameter("p");
         if (targetPath == null || targetPath.isBlank()) targetPath = "/api/settings";
         String pathOnly = targetPath.contains("?") ? targetPath.substring(0, targetPath.indexOf('?')) : targetPath;
+        if (!pathOnly.startsWith("/api/") || pathOnly.startsWith("/api/__tunnel")) {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Tunnel target must be an /api/ path");
+            return;
+        }
 
         byte[] bodyBytes = decodeBase64Url(fullB64);
         final String finalMethod = targetMethod;
