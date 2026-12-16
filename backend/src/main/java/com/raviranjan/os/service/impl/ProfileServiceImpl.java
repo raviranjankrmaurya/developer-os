@@ -36,7 +36,10 @@ public class ProfileServiceImpl implements ProfileService {
     @Transactional(readOnly = true)
     @Cacheable(value = "profile")
     public ProfileDto getProfile() {
-        Profile profile = profileRepository.findAll().stream().findFirst()
+        // The public profile is the legacy unowned row. Once the ownership back-fill runs it belongs
+        // to an account, so fall back to the first profile rather than breaking the public site.
+        Profile profile = profileRepository.findByUserIdIsNull()
+                .or(() -> profileRepository.findAll().stream().findFirst())
                 .orElseThrow(() -> new ResourceNotFoundException("Profile not initialized"));
         return mapper.toDto(profile);
     }
@@ -44,7 +47,8 @@ public class ProfileServiceImpl implements ProfileService {
     @Override
     @CacheEvict(value = "profile", allEntries = true)
     public ProfileDto updateProfile(ProfileDto dto) {
-        Profile profile = profileRepository.findAll().stream().findFirst()
+        Profile profile = profileRepository.findByUserIdIsNull()
+                .or(() -> profileRepository.findAll().stream().findFirst())
                 .orElseGet(Profile::new);
 
         String oldState = String.format(

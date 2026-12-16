@@ -44,7 +44,13 @@ public class SkillMapper {
         dto.setDescription(entity.getDescription());
         dto.setDisplayOrder(entity.getDisplayOrder());
         if (entity.getSkills() != null) {
-            dto.setSkills(entity.getSkills().stream().map(this::toDto).collect(Collectors.toList()));
+            // Categories are shared platform-wide, so the public listing shows only the legacy
+            // unowned skills. A portfolio owner's skills are private until the public portfolio
+            // engine renders them per user.
+            dto.setSkills(entity.getSkills().stream()
+                    .filter(skill -> skill.getUser() == null)
+                    .map(this::toDto)
+                    .collect(Collectors.toList()));
         }
         return dto;
     }
