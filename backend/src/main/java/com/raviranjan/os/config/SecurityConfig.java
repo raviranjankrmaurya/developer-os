@@ -81,6 +81,9 @@ public class SecurityConfig {
                 // Session-bearing auth endpoints require a valid token.
                 auth.requestMatchers("/api/v1/auth/me", "/api/v1/auth/change-password").authenticated();
 
+                // Published portfolio content is public by definition.
+                auth.requestMatchers("/api/public/**").permitAll();
+
                 // Portfolio-owner identity: registration and recovery are public, the rest is not.
                 auth.requestMatchers(
                         "/api/v1/account/register",

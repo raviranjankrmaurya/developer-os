@@ -109,6 +109,27 @@ public class JwtTokenProvider {
                 .compact();
     }
 
+    /** Short-lived token that lets an owner look at their own draft portfolio on a public URL. */
+    public String generatePreviewToken(java.util.UUID userId, long ttlMs) {
+        Date now = new Date();
+        return Jwts.builder()
+                .subject(userId.toString())
+                .claim("typ", "preview")
+                .issuedAt(now)
+                .expiration(new Date(now.getTime() + ttlMs))
+                .signWith(key)
+                .compact();
+    }
+
+    /** Returns the owner id carried by a preview token, or throws if it is invalid or expired. */
+    public java.util.UUID parsePreviewToken(String token) {
+        Claims claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+        if (!"preview".equals(String.valueOf(claims.get("typ")))) {
+            throw new io.jsonwebtoken.JwtException("Not a preview token");
+        }
+        return java.util.UUID.fromString(claims.getSubject());
+    }
+
     /** Returns "admin", "user", or null for legacy tokens issued before identity types existed. */
     public String getTokenType(String token) {
         Claims claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();

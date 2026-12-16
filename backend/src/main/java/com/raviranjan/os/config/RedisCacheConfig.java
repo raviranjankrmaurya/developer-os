@@ -26,7 +26,8 @@ public class RedisCacheConfig {
                 "certifications",
                 "lab",
                 "articles",
-                "profile"
+                "profile",
+                "public_portfolio"
         );
     }
 }

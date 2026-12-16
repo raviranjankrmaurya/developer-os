@@ -42,4 +42,7 @@ public interface ProjectRepository extends JpaRepository<Project, UUID>, JpaSpec
     Optional<Project> findByIdAndUserIdAndDeletedAtIsNull(UUID id, UUID userId);
 
     Optional<Project> findBySlugAndUserIdAndDeletedAtIsNull(String slug, UUID userId);
+
+    java.util.List<Project> findByUserIdAndStatusAndDeletedAtIsNullOrderByDisplayOrderAsc(
+            UUID userId, com.raviranjan.os.domain.enums.ProjectStatus status);
 }

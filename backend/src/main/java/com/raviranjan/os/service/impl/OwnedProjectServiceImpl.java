@@ -105,24 +105,20 @@ public class OwnedProjectServiceImpl implements OwnedProjectService {
     }
 
     /**
-     * Publishing is not available yet: the public portfolio engine that renders a per-user
-     * portfolio does not exist, so a published user project would surface on the single-tenant
-     * public site. Projects stay in draft until that engine ships.
+     * A project is published only through the portfolio: marking it PUBLISHED makes it eligible for
+     * the owner's public page on the next publish, and never puts it on the legacy single-tenant
+     * public routes (those still select rows with no owner).
      */
     private ProjectStatus resolveStatus(String status) {
         if (status == null || status.isBlank()) {
             return ProjectStatus.DRAFT;
         }
         String normalized = status.trim().toUpperCase(Locale.ROOT);
-        if ("DRAFT".equals(normalized)) {
-            return ProjectStatus.DRAFT;
+        try {
+            return ProjectStatus.valueOf(normalized);
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("Status must be DRAFT, PUBLISHED or ARCHIVED");
         }
-        if ("PUBLISHED".equals(normalized)) {
-            throw new BadRequestException(
-                    "Publishing a project is not available yet. Projects stay in draft until the public "
-                            + "portfolio engine is released.");
-        }
-        throw new BadRequestException("Status must be DRAFT");
     }
 
     private String uniqueSlug(String source, Project self) {
