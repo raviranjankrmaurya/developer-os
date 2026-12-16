@@ -38,6 +38,9 @@ Optional / feature-scoped:
 | `HIBERNATE_DDL_AUTO` | `validate` in production |
 | `APP_SEED_DEMO_CONTENT` | set `false` once real content exists |
 | `CONTACT_RATE_LIMIT_MAX`, `CONTACT_RATE_LIMIT_WINDOW_SECONDS` | contact form limits |
+| `APP_PUBLIC_BASE_URL` | base URL used in verification and password-reset links |
+| `APP_DEV_TUNNEL_ENABLED` | leave `false`; the tunnel bypasses the security filter chain |
+| `APP_AUTH_EXPOSE_TOKENS` | leave `false`; dev only |
 
 Never commit a real `.env`. `config.env` and `.env` are git-ignored; `config.env.example` is the
 template and contains no secrets.
@@ -79,6 +82,18 @@ The live schema was created by Hibernate, so Flyway must be baselined, not appli
 6. Only then repeat on production, with a fresh backup.
 
 Until step 6, keep `FLYWAY_ENABLED=false` outside the `prod` profile and keep `ddl-auto` as it is.
+
+## 4a. Enabling the multi-user tables
+
+`V9__multi_user_foundation.sql` is additive and safe to apply, but it is only reached when Flyway
+is enabled (§4). Until then the tables are created by Hibernate's `ddl-auto: update` in the `dev`
+profile, which is what the current Render deployment does.
+
+After the migration, back-fill ownership of the existing content by following the comment block at
+the top of the file: register the owner account, run the `UPDATE ... SET user_id = :owner_id`
+statements, then add the `NOT NULL` migration. Do not skip the middle step — the application
+enforces ownership on every read and write, so unattached rows are treated as legacy public
+content.
 
 ## 5. Health, readiness, liveness
 

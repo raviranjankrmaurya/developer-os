@@ -51,7 +51,23 @@ was built by Hibernate requires a rehearsal — see DEPLOYMENT_GUIDE.md.
 **There is no `user_id` in the schema.** Every table above is global. This is the single most
 important fact for Phase 2.
 
-## 3. Target schema (Phase 2)
+## 2a. Landed in V9 (Phase 2)
+
+Created: `users`, `user_account_roles`, `refresh_tokens`, `email_verification_tokens`,
+`password_reset_tokens`, and `ROLE_USER`.
+
+Added `user_id UUID REFERENCES users(id)` (nullable) plus an index to `projects`, `experiences`,
+`education`, `skills`, `achievements`, `certifications`, `articles`, `research`,
+`lab_experiments`, `profiles`.
+
+The column is nullable **on purpose**: the back-fill needs to know which account owns the existing
+single-tenant content, so it is an explicit operator step documented at the top of
+`V9__multi_user_foundation.sql`. Until it runs, rows with `user_id IS NULL` are the legacy public
+content. Making the columns `NOT NULL` is a later migration, after the back-fill.
+
+Only `projects` is mapped in the entity layer so far; the rest follow in Phase 3.
+
+## 3. Target schema (Phase 3+)
 
 New tables:
 

@@ -47,7 +47,40 @@ errors unchanged; 8 new tests prove the JWT fail-fast rules and the live filter 
 Not verified in the sandbox: Flyway SQL was never executed (no PostgreSQL server available), and
 no browser/UI testing was done.
 
-## Phase 2 — Multi-user foundation  (~3–4 weeks)
+## Phase 2 — Multi-user foundation  — DONE on `feature/phase2-multi-user-foundation`
+
+Delivered:
+
+| # | Item |
+|---|---|
+| 1 | `users` table + `User` entity: email, username, password hash, status, verification, lockout, soft delete |
+| 2 | `ROLE_USER`; `user_account_roles` join table. Administrators keep their own table and roles |
+| 3 | Registration, e-mail verification, resend, login, refresh rotation, logout, logout-all, forgot/reset password, change password, account deletion |
+| 4 | Session tokens stored hashed; rotation with theft detection (a replayed token revokes the whole family) |
+| 5 | `OwnershipGuard`: the caller is resolved from the security context, never from a request parameter |
+| 6 | Ownership column on `projects` (+ prepared columns on the other content tables) with owner-scoped repository finders |
+| 7 | Reference owned resource: `/api/v1/me/projects` CRUD, fully owner-scoped |
+| 8 | The two dangerous identity fallbacks in the JWT path removed (see SECURITY_ARCHITECTURE) |
+| 9 | 9 isolation tests covering the specification's critical cases |
+
+Decisions taken (previously open):
+
+- `AdminUser` is **not** merged into `users`. The operator and the portfolio owner are different
+  identities in different tables, and a token carries a `typ` claim naming which. This keeps the
+  existing admin login working untouched.
+- Publishing is **not** available for user content yet. A user project is always a draft; the
+  public listing and the public slug route both exclude user-owned rows. This is what stops a
+  second tenant's content appearing on the current single-tenant public site before the public
+  portfolio engine exists.
+
+Remaining Phase 2 work, deliberately deferred:
+
+- E-mail delivery is the logging `EmailSender` until a provider is configured.
+- Ownership columns on the other content tables exist but are not yet mapped in their entities;
+  their CRUD moves in Phase 3 together with the dashboard.
+- Rate limiting for the account endpoints is still in-process (Phase 8: Redis).
+
+Original estimate for the phase: ~3–4 weeks.
 
 Blocking decisions to settle first: e-mail verification provider (Resend is in the spec),
 username policy and reserved-word list, and whether `AdminUser` is migrated into `users` or kept

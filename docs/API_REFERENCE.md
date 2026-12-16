@@ -56,6 +56,38 @@ There is no registration, verification or account-deletion endpoint: the platfor
 administrator. Phase 2 adds `/api/v1/auth/register`, `/verify-email`, `/forgot-password`,
 `/reset-password`, `/sessions`, `/sessions/{id}` (DELETE), `/account` (DELETE).
 
+## 3a. Portfolio-owner endpoints (Phase 2)
+
+Identity, at `/api/v1/account` — separate from the operator's `/api/v1/auth/**`:
+
+| Method | Path | Access |
+|---|---|---|
+| POST | `/api/v1/account/register` | public |
+| POST | `/api/v1/account/verify-email` | public (token) |
+| POST | `/api/v1/account/resend-verification` | public (no enumeration) |
+| POST | `/api/v1/account/login` | public |
+| POST | `/api/v1/account/refresh` | public (refresh token, rotates) |
+| POST | `/api/v1/account/forgot-password` | public (no enumeration) |
+| POST | `/api/v1/account/reset-password` | public (token) |
+| POST | `/api/v1/account/logout` | token in body |
+| POST | `/api/v1/account/logout-all` | authenticated |
+| POST | `/api/v1/account/change-password` | authenticated |
+| GET | `/api/v1/account/me` | authenticated |
+| DELETE | `/api/v1/account` | authenticated + password |
+
+Owner content, at `/api/v1/me` — the owner id always comes from the token:
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/v1/me/projects` | paged, caller's projects only |
+| GET | `/api/v1/me/projects/{id}` | 404 if it belongs to someone else |
+| POST | `/api/v1/me/projects` | created as DRAFT |
+| PUT | `/api/v1/me/projects/{id}` | 404 if not owned |
+| DELETE | `/api/v1/me/projects/{id}` | soft delete, 404 if not owned |
+
+A user token gets 403 on `/api/admin/**`; an anonymous caller gets 401 everywhere except the
+public list above.
+
 ## 4. Admin endpoints (`/api/admin/**`)
 
 | Area | Endpoints |

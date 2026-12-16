@@ -60,6 +60,35 @@ control and the current admin hardening becomes table stakes rather than the who
 10. **Database fail-fast** outside `dev`; the local-container fallback is development-only.
 11. **Suspended accounts stay suspended.**
 
+## 3a. Findings fixed during Phase 2 (found while adding the second identity)
+
+| Sev | Finding | Location |
+|---|---|---|
+| Critical | `JwtAuthenticationFilter` fell back to `loadPrimaryAdmin()` whenever the token subject did not resolve, and `CustomUserDetailsService.loadUserById` itself fell back to "the first non-deleted administrator". The moment a second identity type existed, **every portfolio owner's token would have authenticated as the platform operator** | `security/JwtAuthenticationFilter.java`, `security/CustomUserDetailsService.java` |
+| Critical | `GET /api/__tunnel` replayed an arbitrary method and path through a servlet `forward`, which does not re-enter the security filter chain — an unauthenticated caller could invoke `DELETE /api/admin/projects/all`. The handler ran inside the JWT filter, before authorization was evaluated | `security/JwtAuthenticationFilter.java` |
+| Medium | `UnauthorizedException` had no handler in `GlobalExceptionHandler`, so authentication failures were reported as HTTP 500 instead of 401 | `exception/GlobalExceptionHandler.java` |
+| Medium | `GET /api/projects/{slug}` returned any project by slug with no status filter — drafts and archived projects were readable on the public route | `service/impl/ProjectServiceImpl.java` |
+
+Fixes: token-to-identity resolution now happens in `PlatformUserDetailsService` with **no
+fallbacks** — an unknown subject resolves to no identity; tokens carry a `typ` claim (`admin` /
+`user`) and are only ever looked up in the matching table. The tunnel is disabled unless
+`APP_DEV_TUNNEL_ENABLED=true`, requires an administrator, and refuses any target outside `/api/`.
+`UnauthorizedException` maps to 401, foreign ownership to 404. The public slug route now requires
+`PUBLISHED` and a null owner.
+
+## 3b. What Phase 2 added
+
+- Two identities, one token format: `typ` claim, separate principals (`UserPrincipal` for the
+  operator, `AppUserPrincipal` for a portfolio owner), separate tables.
+- Sessions: refresh tokens stored as SHA-256 hashes, rotated on every use, with replay detection
+  that revokes the whole family. A password change or reset revokes every session.
+- Lockout: 5 failed attempts → 15 minutes, reset on success.
+- Password policy: 10 characters minimum plus a short blocklist of common passwords.
+- Verification and reset tokens: 32 random bytes, stored hashed, single use, 24 h / 1 h expiry.
+- No user enumeration on resend-verification or forgot-password.
+- `OwnershipGuard` is the only place that answers "who is the caller" for user content; the
+  owner id never comes from the request.
+
 ## 4. Required production configuration
 
 | Variable | Required | Notes |
@@ -70,14 +99,18 @@ control and the current admin hardening becomes table stakes rather than the who
 | `APP_CORS_ALLOWED_ORIGINS` | Yes | Explicit origins, never `*` |
 | `ADMIN_BOOTSTRAP_PASSWORD` | First boot only | Omit afterwards |
 | `SPRING_DATA_REDIS_*` | Yes | Cache and SSE |
+| `APP_PUBLIC_BASE_URL` | Yes | Base URL used in verification and reset links |
+| `APP_DEV_TUNNEL_ENABLED` | No | Leave unset/false — the tunnel bypasses the filter chain |
+| `APP_AUTH_EXPOSE_TOKENS` | No | Never true in production |
 
 Startup in `prod` fails when the datasource, the JWT secret or the CORS origin list is missing or
 insecure.
 
-## 5. Open security work (Phase 2+)
+## 5. Open security work (Phase 3+)
 
-1. **Isolation is not implemented.** There is nothing to isolate yet. Phase 2 must add ownership,
-   a server-side ownership guard and the ten specified cross-user tests.
+1. **Isolation exists for projects only.** Identity, the ownership guard and the cross-user tests
+   are in place; the other content types still need their entities mapped and their CRUD scoped
+   (Phase 3), and their `user_id` columns back-filled before they can be `NOT NULL`.
 2. **Rate limiting** is in-process (`ConcurrentHashMap`) in `AuthServiceImpl`; it resets on
    restart and does not work across instances. Move to Redis.
 3. **`/api/analytics/track`** is public by design (page views) but unthrottled; add rate limiting
