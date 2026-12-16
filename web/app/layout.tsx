@@ -1,0 +1,30 @@
+import type { Metadata } from 'next';
+import { AuthProvider } from '@/lib/auth';
+import './globals.css';
+
+export const metadata: Metadata = {
+  title: 'Raviranjan.OS — your professional identity, published',
+  description:
+    'Build, manage and publish a professional portfolio from one dashboard. Every creator gets their own digital identity.',
+  robots: { index: false, follow: false }
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <head>
+        {/* Fonts are linked rather than bundled so a build never depends on a network fetch.
+            If the request fails the system stack in --font-sans takes over. */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body>
+        <AuthProvider>{children}</AuthProvider>
+      </body>
+    </html>
+  );
+}

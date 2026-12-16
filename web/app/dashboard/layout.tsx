@@ -1,0 +1,20 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
+import { AppShell } from '@/components/AppShell';
+
+const TITLES: Record<string, string> = {
+  '/dashboard': 'Overview',
+  '/dashboard/profile': 'Profile',
+  '/dashboard/projects': 'Projects',
+  '/dashboard/experience': 'Experience',
+  '/dashboard/education': 'Education',
+  '/dashboard/skills': 'Skills',
+  '/dashboard/achievements': 'Achievements',
+  '/dashboard/certifications': 'Certifications',
+};
+
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  return <AppShell title={TITLES[pathname] ?? 'Dashboard'}>{children}</AppShell>;
+}
