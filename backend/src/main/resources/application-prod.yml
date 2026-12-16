@@ -16,7 +16,10 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: validate
+      # validate by default, but an environment variable can override it: on a fresh database
+      # Flyway owns the schema, and during the very first deploy you may need `update` until the
+      # migration cutover is done (docs/DEPLOYMENT_GUIDE.md §4).
+      ddl-auto: ${HIBERNATE_DDL_AUTO:validate}
   flyway:
     enabled: ${FLYWAY_ENABLED:true}
     baseline-on-migrate: true
