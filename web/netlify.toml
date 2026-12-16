@@ -21,6 +21,21 @@
   for = "/*"
   [headers.values]
     Cache-Control = "public, max-age=0, must-revalidate"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    # Next.js injects inline bootstrap scripts and styles, so 'unsafe-inline' is required for those
+    # two directives. connect-src stays broad because the API host is configured per environment;
+    # tighten it to that host once the deployment is fixed.
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+
+# The dashboard is private even though robots.txt disallows it: say so on the response too.
+[[headers]]
+  for = "/dashboard/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
 
 # The browser talks to the Spring Boot API on another host. Point NEXT_PUBLIC_API_BASE at it and
 # this block is unnecessary; it exists for the case where you would rather keep the calls
