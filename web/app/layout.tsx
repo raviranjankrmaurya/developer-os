@@ -6,7 +6,8 @@ export const metadata: Metadata = {
   title: 'Raviranjan.OS — your professional identity, published',
   description:
     'Build, manage and publish a professional portfolio from one dashboard. Every creator gets their own digital identity.',
-  robots: { index: false, follow: false }
+  // Public pages must be indexable; the private ones opt out below and in robots.txt.
+  robots: { index: true, follow: true }
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
