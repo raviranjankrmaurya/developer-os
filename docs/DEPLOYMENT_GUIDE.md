@@ -115,6 +115,19 @@ cutover.
    the rewrite into the route manifest, so setting it only at `next start` has no effect.
 4. `npm run build` must pass; the app typechecks with `tsc --noEmit`.
 
+## 4d. Public portfolio deployment
+
+The dashboard app serves the public portfolios, so `web/` needs two more variables:
+
+| Variable | Purpose |
+|---|---|
+| `API_BASE` | absolute backend URL used by **server-side** fetches (metadata, snapshot, sitemap). A relative path cannot be fetched from the server. |
+| `NEXT_PUBLIC_SITE_URL` | public origin, used for canonical URLs, Open Graph, `sitemap.xml` and `robots.txt` |
+
+`/u/[username]` is a dynamic route (`force-dynamic`), so nothing is fetched at build time and a
+build never depends on the API being up. `sitemap.xml` and `robots.txt` are generated per request
+from `/api/public/portfolios/sitemap`.
+
 ## 5. Health, readiness, liveness
 
 Spring Actuator is present. In `prod` only `health` is exposed, with details hidden, and probes are

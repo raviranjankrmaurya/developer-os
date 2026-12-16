@@ -113,6 +113,19 @@ fallbacks** — an unknown subject resolves to no identity; tokens carry a `typ`
 Startup in `prod` fails when the datasource, the JWT secret or the CORS origin list is missing or
 insecure.
 
+## 3d. What Phase 4 added
+
+- **Publishing is a snapshot, not a view of live rows.** A visitor can only ever read a stored
+  publication, so an in-progress draft is unreachable by construction rather than by filtering.
+- **Preview tokens** are short-lived (30 minutes) JWTs with a `typ=preview` claim, signed with the
+  session key. The public preview endpoint checks that the token's subject is the owner of the
+  requested username, so a leaked preview link is useless against another portfolio, and the
+  response is `no-store` with `X-Robots-Tag: noindex`.
+- **Unpublished means 404**, for the page and for the API, with `noindex` metadata so a previously
+  published portfolio cannot linger in search results as an indexable page.
+- **Templates consume the snapshot only.** A template component receives plain data; it cannot
+  reach the database and cannot execute anything a user supplied.
+
 ## 4a. Known weakness introduced by the dashboard (Phase 3B)
 
 The dashboard stores the access and refresh tokens in `localStorage`, because the API

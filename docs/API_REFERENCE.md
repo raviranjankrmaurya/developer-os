@@ -105,6 +105,22 @@ Portfolio editor content, also under `/api/v1/me` — every route is owner-scope
 A user token gets 403 on `/api/admin/**`; an anonymous caller gets 401 everywhere except the
 public list above.
 
+## 3b. Publishing and the public read path (Phase 4)
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/api/v1/me/portfolio/status` | authenticated |
+| POST | `/api/v1/me/portfolio/publish` | authenticated |
+| POST | `/api/v1/me/portfolio/unpublish` | authenticated |
+| GET | `/api/v1/me/portfolio/draft` | authenticated — exactly what publishing would publish |
+| GET | `/api/v1/me/portfolio/preview-token` | authenticated, 30-minute token |
+| GET | `/api/public/portfolios/{username}` | public — latest published snapshot, 404 when unpublished |
+| GET | `/api/public/portfolios/{username}/preview?token=` | owner's draft; `no-store`, `noindex` |
+| GET | `/api/public/portfolios/sitemap` | public — usernames with a published portfolio |
+
+`GET /api/public/portfolios/{username}` is cached for five minutes (`Cache-Control: public`); the
+preview response is explicitly `no-store`.
+
 ## 4. Admin endpoints (`/api/admin/**`)
 
 | Area | Endpoints |

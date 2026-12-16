@@ -171,7 +171,32 @@ Not done yet, in priority order:
    certifications, social links, with drag-and-drop ordering and draft/publish state.
 4. Media library UI on top of the storage service from Phase 5.
 
-## Phase 4 — Public portfolio engine  (~2–3 weeks)
+## Phase 4 — Public portfolio engine  — DONE on `feature/phase4-public-portfolio`
+
+Publishing is snapshot-based, which is what makes the rest of the phase safe: the public route
+reads an immutable publication, never the live tables.
+
+| # | Item |
+|---|---|
+| 1 | `portfolios` (one per user, status, version) and `portfolio_publications` (append-only snapshots) — V11 |
+| 2 | `POST /api/v1/me/portfolio/publish` builds a snapshot, bumps the version, marks the portfolio published |
+| 3 | `POST /api/v1/me/portfolio/unpublish`, `GET .../status` (with a real "draft has moved on" flag), `GET .../draft` |
+| 4 | `GET /api/public/portfolios/{username}` serves the latest snapshot; 404 unless published |
+| 5 | Preview: `GET /api/v1/me/portfolio/preview-token` issues a 30-minute signed token; `GET /api/public/portfolios/{username}/preview?token=` renders the owner's draft, `no-store` + `X-Robots-Tag: noindex` |
+| 6 | `GET /api/public/portfolios/sitemap` lists published usernames |
+| 7 | Next.js `/u/[username]`: SSR, per-portfolio title/description, canonical, Open Graph, Twitter card, JSON-LD `Person`, `noindex` on preview, 404 when unpublished |
+| 8 | `app/sitemap.ts` and `app/robots.ts`; the dashboard and account flows are disallowed |
+| 9 | Template #1 as `components/PortfolioTemplate.tsx` — consumes the snapshot only, so a template can never reach the database or run user-supplied code |
+| 10 | Dashboard `/dashboard/publish`: status, publish/unpublish, open public page, preview draft |
+| 11 | Projects may now be published (the Phase 3A restriction is lifted); project drafts still never reach the public page |
+
+The test suite is **green for the first time**: 84 tests, 0 failures, 0 errors. The eight
+long-standing `@WebMvcTest` errors were not a test problem — `RaviranjanOsApplication` declared
+`@EnableJpaRepositories` and `@EnableJpaAuditing`, which every web slice inherits, so each slice
+tried to build JPA repositories and an auditing metamodel it had no database for. Moving them into
+`config/JpaConfig` fixed all eight and exposed three genuine assertion mismatches, now corrected.
+
+## Phase 4 (original estimate)
 
 1. `/u/{username}` SSR route, draft preview with signed preview tokens, publish/unpublish
    transactions with audit entries.

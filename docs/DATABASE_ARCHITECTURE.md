@@ -84,6 +84,19 @@ falling back to the first profile once the back-fill assigns it. `skills` are fi
 mapper because a category is shared across owners. Without this, one owner's content would appear
 on the single-tenant public site.
 
+## 2b. Landed in V11 (Phase 4)
+
+```
+portfolios(id, user_id UNIQUE, status, current_version, published_at, unpublished_at, …)
+portfolio_publications(id, portfolio_id, user_id, version, snapshot TEXT, published_at, …)
+  UNIQUE (portfolio_id, version)
+```
+
+`snapshot` is the JSON of the published portfolio. The public route reads it and nothing else, so a
+draft edit cannot change what a visitor sees. Publications are append-only: unpublishing flips the
+portfolio status and keeps the history, so republishing produces version 2 rather than rewriting
+version 1.
+
 ## 3. Target schema (Phase 3+)
 
 New tables:
