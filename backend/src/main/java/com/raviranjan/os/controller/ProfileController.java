@@ -19,6 +19,10 @@ import java.util.Map;
 @Tag(name = "Profile & Settings", description = "Developer bio, availability status, and social links")
 public class ProfileController {
 
+    /** Diagnostics are exposed only outside the prod profile. */
+    @org.springframework.beans.factory.annotation.Value("${spring.profiles.active:}")
+    private String activeProfiles;
+
     private final ProfileService profileService;
     private final DataSource dataSource;
     private final ProjectRepository projectRepository;
@@ -45,6 +49,10 @@ public class ProfileController {
         this.articleRepository = articleRepository;
     }
 
+    private boolean exposeDiagnostics() {
+        return activeProfiles == null || !activeProfiles.contains("prod");
+    }
+
     @GetMapping("/api")
     @Operation(summary = "Root backend health check, active database connection, and row counts")
     public ResponseEntity<Map<String, Object>> getRootStatus() {
@@ -53,22 +61,26 @@ public class ProfileController {
         response.put("application", "Raviranjan.OS — Personal Developer Platform API");
         response.put("timestamp", Instant.now().toString());
 
-        String dbUrl = "unknown";
-        if (dataSource instanceof HikariDataSource hk) {
-            dbUrl = hk.getJdbcUrl();
-        }
-        boolean isNeon = dbUrl != null && !dbUrl.contains("//postgres:") && !dbUrl.contains("//localhost:");
-        response.put("database_mode", isNeon ? "NEON_CLOUD_POSTGRESQL" : "LOCAL_DOCKER_POSTGRES");
+        // Infrastructure detail and row counts are diagnostics, not public information: they tell a
+        // stranger which database is in use and how much content exists. Development only.
+        if (exposeDiagnostics()) {
+            String dbUrl = "unknown";
+            if (dataSource instanceof HikariDataSource hk) {
+                dbUrl = hk.getJdbcUrl();
+            }
+            boolean isNeon = dbUrl != null && !dbUrl.contains("//postgres:") && !dbUrl.contains("//localhost:");
+            response.put("database_mode", isNeon ? "NEON_CLOUD_POSTGRESQL" : "LOCAL_DOCKER_POSTGRES");
 
-        Map<String, Long> rowCounts = new LinkedHashMap<>();
-        try {
-            rowCounts.put("projects", projectRepository.count());
-            rowCounts.put("skills", skillRepository.count());
-            rowCounts.put("research", researchRepository.count());
-            rowCounts.put("lab_experiments", labExperimentRepository.count());
-            rowCounts.put("articles", articleRepository.count());
-        } catch (Exception ignored) {}
-        response.put("database_row_counts", rowCounts);
+            Map<String, Long> rowCounts = new LinkedHashMap<>();
+            try {
+                rowCounts.put("projects", projectRepository.count());
+                rowCounts.put("skills", skillRepository.count());
+                rowCounts.put("research", researchRepository.count());
+                rowCounts.put("lab_experiments", labExperimentRepository.count());
+                rowCounts.put("articles", articleRepository.count());
+            } catch (Exception ignored) {}
+            response.put("database_row_counts", rowCounts);
+        }
 
         Map<String, String> endpoints = new LinkedHashMap<>();
         endpoints.put("profile", "/api/profile");

@@ -188,10 +188,19 @@ public class AuthServiceImpl implements AuthService {
         }
     }
 
+    /**
+     * The administrator used by the credential-recovery flow.
+     *
+     * <p>Ordered by creation time: {@code findAll()} has no defined order, so with more than one
+     * administrator row this could return a different account on each call — and this method
+     * decides whose recovery e-mail an OTP is checked against.</p>
+     */
     private AdminUser getPrimaryAdminUser() {
         return userRepository.findAll().stream()
                 .filter(u -> u.getDeletedAt() == null)
-                .findFirst()
+                .min(java.util.Comparator.comparing(
+                        AdminUser::getCreatedAt,
+                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
                 .orElseThrow(() -> new ResourceNotFoundException("AdminUser", "role", "SUPER_ADMIN"));
     }
 
