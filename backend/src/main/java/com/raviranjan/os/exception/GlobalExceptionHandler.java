@@ -22,6 +22,18 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    /**
+     * Optional collaborator: a @RestControllerAdvice is loaded by every web slice, and a slice has
+     * no reason to provide an error reporter. {@code ObjectProvider} keeps the advice usable with or
+     * without one instead of failing the context.
+     */
+    private final org.springframework.beans.factory.ObjectProvider<com.raviranjan.os.observability.ErrorReporter> errorReporters;
+
+    public GlobalExceptionHandler(
+            org.springframework.beans.factory.ObjectProvider<com.raviranjan.os.observability.ErrorReporter> errorReporters) {
+        this.errorReporters = errorReporters;
+    }
+
     @ExceptionHandler(RateLimitExceededException.class)
     public ResponseEntity<ErrorResponse> handleRateLimitExceeded(RateLimitExceededException ex, HttpServletRequest request) {
         ErrorResponse error = new ErrorResponse(
@@ -138,9 +150,17 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
     }
 
+    /**
+     * Anything not handled above is a bug or an outage. It is reported through the seam so it can be
+     * picked up by an error monitor, and it is logged with the request id that the caller can quote.
+     */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneralException(Exception ex, HttpServletRequest request) {
-        log.error("Unhandled internal server error on path: {}", request.getRequestURI(), ex);
+        // One seam for every 5xx: today it logs with the request id, later it can page an error monitor.
+        com.raviranjan.os.observability.ErrorReporter reporter = errorReporters.getIfAvailable();
+        if (reporter != null) {
+            reporter.report(ex, request);
+        }
         ErrorResponse error = new ErrorResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),
                 "Internal Server Error",

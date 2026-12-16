@@ -115,7 +115,11 @@ class ContactIntelligenceAndRateLimitTest {
         assertTrue(ex.getRetryAfterSeconds() > 0 && ex.getRetryAfterSeconds() <= 600);
 
         // Verify GlobalExceptionHandler maps it to HTTP 429 Too Many Requests with Retry-After header
-        GlobalExceptionHandler handler = new GlobalExceptionHandler();
+        // No error reporter in a unit test: an empty provider is exactly the "advice without a
+        // reporter" case the handler is built to tolerate.
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(
+                new org.springframework.beans.factory.support.DefaultListableBeanFactory()
+                        .getBeanProvider(com.raviranjan.os.observability.ErrorReporter.class));
         HttpServletRequest mockReq = mock(HttpServletRequest.class);
         when(mockReq.getRequestURI()).thenReturn("/api/contact");
         ResponseEntity<ErrorResponse> httpRes = handler.handleRateLimitExceeded(ex, mockReq);
