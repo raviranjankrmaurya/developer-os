@@ -32,6 +32,7 @@ public class UserAccountServiceImpl implements UserAccountService {
     private static final Duration VERIFICATION_TTL = Duration.ofHours(24);
     private static final Duration RESET_TTL = Duration.ofHours(1);
     private static final int MAX_FAILED_ATTEMPTS = 5;
+    private static final int MAX_CODE_ATTEMPTS = 5;
     private static final Duration LOCKOUT = Duration.ofMinutes(15);
 
     /** Short list of passwords that must never be accepted, independent of length. */
@@ -129,6 +130,63 @@ public class UserAccountServiceImpl implements UserAccountService {
             user.setStatus(UserStatus.ACTIVE);
         }
         return UserSummary.from(userRepository.save(user));
+    }
+
+    /**
+     * {@code noRollbackFor} matters here: a wrong code throws, and a plain @Transactional method
+     * would roll back the attempt counter with it — so the counter would never move and five wrong
+     * guesses would cost nothing.
+     */
+    @Override
+    @Transactional(noRollbackFor = BadRequestException.class)
+    public UserSummary verifyEmailByCode(String email, String code) {
+        String clean = code == null ? "" : code.trim();
+        if (!clean.matches("\\d{6}")) {
+            throw new BadRequestException("Enter the six-digit code from the e-mail");
+        }
+        User user = userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizeEmail(email))
+                .orElseThrow(() -> new BadRequestException("That code is not valid"));
+
+        EmailVerificationToken record = verificationTokenRepository
+                .findFirstByUserIdAndUsedAtIsNullOrderByCreatedAtDesc(user.getId())
+                .orElseThrow(() -> new BadRequestException("That code is not valid. Request a new one."));
+
+        if (record.getExpiresAt().isBefore(Instant.now())) {
+            throw new BadRequestException("That code has expired. Request a new one.");
+        }
+
+        if (!record.getTokenHash().equals(hashToken(clean))) {
+            int attempts = record.getAttempts() + 1;
+            record.setAttempts(attempts);
+            if (attempts >= MAX_CODE_ATTEMPTS) {
+                // Burn the token: a six-digit secret must not survive repeated guessing.
+                record.setUsedAt(Instant.now());
+                verificationTokenRepository.save(record);
+                throw new BadRequestException("Too many wrong codes. Request a new one.");
+            }
+            verificationTokenRepository.save(record);
+            throw new BadRequestException("That code is not correct");
+        }
+
+        record.setUsedAt(Instant.now());
+        verificationTokenRepository.save(record);
+
+        user.setEmailVerifiedAt(Instant.now());
+        if (user.getStatus() == UserStatus.PENDING_VERIFICATION) {
+            user.setStatus(UserStatus.ACTIVE);
+        }
+        return UserSummary.from(userRepository.save(user));
+    }
+
+    @Override
+    @Transactional
+    public String resendVerificationCode(String email) {
+        return userRepository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizeEmail(email))
+                .filter(u -> u.getEmailVerifiedAt() == null)
+                .map(this::issueVerificationToken)
+                .filter(code -> exposeTokensInResponse)
+                .orElse(null);
+        // Null when the address is unknown or already verified: the endpoint must not reveal which.
     }
 
     @Override
@@ -327,20 +385,24 @@ public class UserAccountServiceImpl implements UserAccountService {
         return new UserAuthResponse(accessToken, rawRefresh, accessTokenTtlMs / 1000, UserSummary.from(user));
     }
 
-    private void issueVerificationToken(User user) {
+    private String issueVerificationToken(User user) {
         verificationTokenRepository.deleteByUserId(user.getId());
-        String raw = randomToken();
+        // Six digits, so the same secret can be typed into the verify screen or opened from the
+        // e-mail link. Guessing is capped by MAX_CODE_ATTEMPTS in verifyEmailByCode.
+        String raw = String.format("%06d", secureRandom.nextInt(1_000_000));
         EmailVerificationToken token = new EmailVerificationToken();
         token.setUserId(user.getId());
         token.setTokenHash(hashToken(raw));
         token.setExpiresAt(Instant.now().plus(VERIFICATION_TTL));
         verificationTokenRepository.save(token);
         emailSender.send(user.getEmail(), "Verify your Raviranjan.OS email",
-                "Open this link within 24 hours to activate your account:\n"
+                "Your verification code is " + raw + " (valid for 24 hours).\n"
+                        + "Or open this link to activate your account:\n"
                         + publicBaseUrl + "/verify-email?token=" + raw);
         if (exposeTokensInResponse) {
-            log.warn("[dev] verification token for {} is {}", user.getEmail(), raw);
+            log.warn("[dev] verification code for {} is {}", user.getEmail(), raw);
         }
+        return raw;
     }
 
     private void recordFailedLogin(User user) {

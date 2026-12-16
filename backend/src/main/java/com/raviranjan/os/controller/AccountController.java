@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -46,12 +47,29 @@ public class AccountController {
         return ResponseEntity.ok(ApiResponse.success("Email verified.", accountService.verifyEmail(request.getToken())));
     }
 
+    @PostMapping("/verify-email-code")
+    @Operation(summary = "Verify an account with the six-digit code")
+    public ResponseEntity<ApiResponse<UserSummary>> verifyEmailByCode(
+            @Valid @RequestBody VerifyCodeRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Email verified.",
+                accountService.verifyEmailByCode(request.getEmail(), request.getCode())));
+    }
+
     @PostMapping("/resend-verification")
     @Operation(summary = "Request a new verification email")
-    public ResponseEntity<ApiResponse<Void>> resendVerification(@Valid @RequestBody EmailRequest request) {
-        accountService.resendVerification(request.getEmail());
-        return ResponseEntity.ok(ApiResponse.success("If that address needs verification, an email has been sent.", null));
+    public ResponseEntity<ApiResponse<Map<String, Object>>> resendVerification(@Valid @RequestBody EmailRequest request) {
+        // The code comes back only when the server is configured to expose it, which is how the
+        // flow is usable without a mail provider. Otherwise it went out by e-mail.
+        String code = accountService.resendVerificationCode(request.getEmail());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("sent", true);
+        if (code != null) {
+            body.put("code", code);
+        }
+        return ResponseEntity.ok(ApiResponse.success(
+                "If that address needs verification, a code is on its way.", body));
     }
+
 
     @PostMapping("/login")
     @Operation(summary = "Sign in as a portfolio owner")

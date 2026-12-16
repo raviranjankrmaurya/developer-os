@@ -88,6 +88,7 @@ public class SecurityConfig {
                 auth.requestMatchers(
                         "/api/v1/account/register",
                         "/api/v1/account/verify-email",
+                        "/api/v1/account/verify-email-code",
                         "/api/v1/account/resend-verification",
                         "/api/v1/account/login",
                         "/api/v1/account/refresh",

@@ -24,6 +24,10 @@ public class EmailVerificationToken extends BaseEntity {
     @Column(name = "used_at")
     private Instant usedAt;
 
+    /** Wrong-code guesses against this token. A six-digit code needs a small, hard ceiling. */
+    @Column(name = "attempts", nullable = false)
+    private int attempts = 0;
+
     public UUID getUserId() { return userId; }
     public void setUserId(UUID userId) { this.userId = userId; }
 
@@ -35,4 +39,7 @@ public class EmailVerificationToken extends BaseEntity {
 
     public Instant getUsedAt() { return usedAt; }
     public void setUsedAt(Instant usedAt) { this.usedAt = usedAt; }
+
+    public int getAttempts() { return attempts; }
+    public void setAttempts(int attempts) { this.attempts = attempts; }
 }
