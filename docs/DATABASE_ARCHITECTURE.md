@@ -65,7 +65,24 @@ single-tenant content, so it is an explicit operator step documented at the top 
 `V9__multi_user_foundation.sql`. Until it runs, rows with `user_id IS NULL` are the legacy public
 content. Making the columns `NOT NULL` is a later migration, after the back-fill.
 
-Only `projects` is mapped in the entity layer so far; the rest follow in Phase 3.
+Mapped in the entity layer so far: `projects`, `profiles`, `experiences`, `education`, `skills`,
+`achievements`, `certifications`. `articles`, `research` and `lab_experiments` still have the
+column but no mapping (Phase 3C).
+
+### V10 — per-owner uniqueness
+
+`skills.name` and `projects.slug` were globally unique because there was one owner. V10 drops
+those constraints and replaces them with partial unique indexes on `(user_id, name)` /
+`(user_id, slug)` where `user_id IS NOT NULL`, plus a unique index on `profiles (user_id)` so an
+owner cannot end up with two profiles. Legacy unowned rows keep the old behaviour.
+
+### Public reads
+
+Public list endpoints now select `user_id IS NULL` rows only (`experiences`, `education`,
+`achievements`, `certifications`, `projects`) and the public profile resolves to the unowned row,
+falling back to the first profile once the back-fill assigns it. `skills` are filtered in the
+mapper because a category is shared across owners. Without this, one owner's content would appear
+on the single-tenant public site.
 
 ## 3. Target schema (Phase 3+)
 

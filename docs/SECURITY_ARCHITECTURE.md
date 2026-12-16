@@ -76,6 +76,13 @@ fallbacks** — an unknown subject resolves to no identity; tokens carry a `typ`
 `UnauthorizedException` maps to 401, foreign ownership to 404. The public slug route now requires
 `PUBLISHED` and a null owner.
 
+## 3c. Findings fixed during Phase 3A
+
+| Sev | Finding | Location |
+|---|---|---|
+| High | Public list endpoints returned every row of `experiences`, `education`, `achievements`, `certifications` and `skills`, and the public profile was "the first profile row". Once owners could add content, one owner's private entries would have appeared on the public site, and the profile lookup would have become non-deterministic | `service/impl/CareerServiceImpl.java`, `ProfileServiceImpl.java`, `mapper/SkillMapper.java` |
+| Medium | `skills.name` and `projects.slug` were globally unique, so a second owner could not add "Java" or reuse a slug | `V10__per_owner_uniqueness.sql` |
+
 ## 3b. What Phase 2 added
 
 - Two identities, one token format: `typ` claim, separate principals (`UserPrincipal` for the

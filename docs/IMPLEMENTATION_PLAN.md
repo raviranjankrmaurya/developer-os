@@ -101,11 +101,39 @@ as a separate operator table.
    every finder takes the owner id.
 6. Cross-user tests as specified (A cannot read/edit/delete B's data, cannot reach B's dashboard).
 
-## Phase 3 — Frontend migration and user dashboard  (~4–6 weeks)
+## Phase 3A — Owner-scoped portfolio content  — DONE on `feature/phase3-owner-content`
+
+The portfolio editor's whole content surface is now per-user, which is what the dashboard needs to
+exist before any UI is written.
+
+| # | Item |
+|---|---|
+| 1 | `user` ownership added to `Profile`, `Experience`, `Education`, `Skill`, `Achievement`, `Certification` |
+| 2 | Owner-scoped repository finders for each; every finder takes the owner id |
+| 3 | `OwnedPortfolioService` + `/api/v1/me/{profile,profile/social-links,experiences,education,skills,achievements,certifications}` |
+| 4 | Profile row created on first access, so the dashboard never opens on a 404 |
+| 5 | Social links replaced as a set (they are children of the profile, not free-standing rows) |
+| 6 | Per-owner uniqueness for skill names and project slugs (V10); two users may both have "Java" |
+| 7 | Public reads stopped returning other owners' rows — see SECURITY_ARCHITECTURE |
+| 8 | 7 further isolation tests |
+
+Deliberate decisions:
+
+- Skills still need a category, and categories remain curated platform-wide. A skill without a
+  category id falls back to a shared "General" category rather than being rejected.
+- List items (experience, education, skills, achievements, certifications) are hard-deleted;
+  projects keep their soft delete. Spec §6 asks for soft deletion "where appropriate", and a
+  deleted skill has no recovery value.
+- Articles, research and lab experiments are **not** in this phase: they are editorial content for
+  the personal site, not part of the portfolio editor the spec describes in §9. Their `user_id`
+  columns exist; their APIs are Phase 3C.
+
+## Phase 3B — Next.js frontend and the dashboard UI  (~4–6 weeks)
 
 1. Next.js App Router + TypeScript in `frontend/`, reusing `design-system.css` tokens as the
    base layer. Port `index.html` to the first template component so the original design is
-   preserved exactly (spec: it is the reference baseline).
+   preserved exactly (spec: it is the reference baseline). The APIs it needs already exist
+   (Phase 3A), so the UI can be built against a real backend rather than mocks.
 2. Dashboard shell (sidebar/topbar per spec §8) with real data only. Every metric must be wired
    to an endpoint or shown as "not available" — no placeholder numbers.
 3. CRUD screens for profile, projects, experience, education, skills, achievements,

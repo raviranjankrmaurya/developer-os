@@ -85,6 +85,23 @@ Owner content, at `/api/v1/me` — the owner id always comes from the token:
 | PUT | `/api/v1/me/projects/{id}` | 404 if not owned |
 | DELETE | `/api/v1/me/projects/{id}` | soft delete, 404 if not owned |
 
+Portfolio editor content, also under `/api/v1/me` — every route is owner-scoped:
+
+| Method | Path | Notes |
+|---|---|---|
+| GET / PUT | `/api/v1/me/profile` | the caller's profile; created on first GET |
+| PUT | `/api/v1/me/profile/social-links` | replaces the whole set |
+| GET / POST | `/api/v1/me/experiences` | list / add |
+| PUT / DELETE | `/api/v1/me/experiences/{id}` | 404 if not owned |
+| GET / POST | `/api/v1/me/education` | same shape |
+| PUT / DELETE | `/api/v1/me/education/{id}` | |
+| GET / POST | `/api/v1/me/skills` | skill names unique per owner |
+| PUT / DELETE | `/api/v1/me/skills/{id}` | |
+| GET / POST | `/api/v1/me/achievements` | |
+| PUT / DELETE | `/api/v1/me/achievements/{id}` | |
+| GET / POST | `/api/v1/me/certifications` | |
+| PUT / DELETE | `/api/v1/me/certifications/{id}` | |
+
 A user token gets 403 on `/api/admin/**`; an anonymous caller gets 401 everywhere except the
 public list above.
 

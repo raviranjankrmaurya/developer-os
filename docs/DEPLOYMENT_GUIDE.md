@@ -95,6 +95,14 @@ statements, then add the `NOT NULL` migration. Do not skip the middle step — t
 enforces ownership on every read and write, so unattached rows are treated as legacy public
 content.
 
+## 4b. Per-owner uniqueness migration
+
+`V10__per_owner_uniqueness.sql` drops the global unique constraints on `skills.name` and
+`projects.slug` and replaces them with partial unique indexes scoped to the owner. On a
+Flyway-managed schema the constraint names are `skills_name_key` and `projects_slug_key`; on a
+Hibernate-created schema they are generated (`uk_<hash>`) and the `DROP ... IF EXISTS` statements
+will not match — the file includes the query to find the real names before running it.
+
 ## 5. Health, readiness, liveness
 
 Spring Actuator is present. In `prod` only `health` is exposed, with details hidden, and probes are
