@@ -21,9 +21,11 @@ The dashboard calls `/api/...` on its own origin. Two ways to reach the backend:
 
    `next dev` reads `next.config.mjs` on start, so the variable takes effect immediately.
 
-2. **Production on Vercel:** keep the `/api/:path*` rewrite in the project's `vercel.json`
-   (the same rule `../frontend/vercel.json` uses) and point it at the Render backend. Nothing is
-   proxied by Next itself.
+2. **Production on Netlify:** `web/netlify.toml` is already there — it sets the base directory,
+   the build command and the `@netlify/plugin-nextjs` runtime that App Router needs. Set
+   `NEXT_PUBLIC_API_BASE` to the backend's absolute URL so the browser calls it directly (and add
+   the Netlify origin to `APP_CORS_ALLOWED_ORIGINS` on the backend). If you would rather keep the
+   calls same-origin, uncomment the `[[redirects]]` block in `netlify.toml` instead.
 
 `next build` bakes the rewrite into the route manifest, so for a local production-mode run set the
 variable **at build time**:

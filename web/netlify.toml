@@ -1,0 +1,26 @@
+# Netlify configuration for the dashboard (web/).
+#
+# Netlify needs its Next.js runtime plugin for App Router: the public portfolio route
+# (/u/[username]) is server-rendered, so a static export would not work.
+
+[build]
+  base = "web"
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
+# The browser talks to the Spring Boot API on another host. Point NEXT_PUBLIC_API_BASE at it and
+# this block is unnecessary; it exists for the case where you would rather keep the calls
+# same-origin. If you use it, set the backend URL below and add the Netlify origin to
+# APP_CORS_ALLOWED_ORIGINS on the backend.
+#
+# [[redirects]]
+#   from = "/api/*"
+#   to = "https://your-backend.onrender.com/api/:splat"
+#   status = 200
+#   force = true
