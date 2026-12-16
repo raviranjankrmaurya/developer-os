@@ -18,4 +18,7 @@ USER spring:spring
 COPY --from=builder /workspace/target/*.jar app.jar
 
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "-Dspring.profiles.active=dev", "app.jar"]
+# The profile comes from SPRING_PROFILES_ACTIVE, not from here. Hard-coding `dev` overrode the
+# environment variable (a -D system property outranks an env var in Spring's precedence), which
+# would silently run production with the development security settings.
+ENTRYPOINT ["java", "-jar", "app.jar"]
