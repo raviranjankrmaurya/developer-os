@@ -10,5 +10,9 @@ import java.util.UUID;
 
 @Repository
 public interface ContributionStoryRepository extends JpaRepository<ContributionStory, UUID> {
+
+    java.util.List<ContributionStory> findByUserIdOrderByCreatedAtDesc(UUID userId);
+
+    java.util.Optional<ContributionStory> findByIdAndUserId(UUID id, UUID userId);
     Page<ContributionStory> findAllByOrderByContributionDateDesc(Pageable pageable);
 }

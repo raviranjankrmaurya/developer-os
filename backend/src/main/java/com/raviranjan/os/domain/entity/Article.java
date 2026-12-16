@@ -11,6 +11,14 @@ import java.util.Set;
 @Table(name = "articles")
 public class Article extends BaseEntity {
 
+    /** Owning user. Nullable only until the legacy single-tenant rows are back-filled. */
+    @jakarta.persistence.ManyToOne(fetch = jakarta.persistence.FetchType.LAZY)
+    @jakarta.persistence.JoinColumn(name = "user_id")
+    private User user;
+
+    public User getUser() { return user; }
+    public void setUser(User user) { this.user = user; }
+
     @Column(nullable = false, unique = true, length = 150)
     private String slug;
 

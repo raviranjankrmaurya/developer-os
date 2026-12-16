@@ -12,6 +12,11 @@ import java.util.UUID;
 
 @Repository
 public interface ResearchRepository extends JpaRepository<Research, UUID> {
+
+    java.util.List<Research> findByUserIdOrderByCreatedAtDesc(UUID userId);
+
+    java.util.Optional<Research> findByIdAndUserId(UUID id, UUID userId);
+
     Optional<Research> findBySlug(String slug);
     Page<Research> findByStatus(ResearchStatus status, Pageable pageable);
     boolean existsBySlug(String slug);

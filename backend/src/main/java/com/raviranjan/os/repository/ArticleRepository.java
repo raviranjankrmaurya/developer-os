@@ -14,6 +14,12 @@ import java.util.UUID;
 @Repository
 public interface ArticleRepository extends JpaRepository<Article, UUID>, JpaSpecificationExecutor<Article> {
 
+    java.util.List<Article> findByUserIdOrderByCreatedAtDesc(UUID userId);
+
+    java.util.Optional<Article> findByIdAndUserId(UUID id, UUID userId);
+
+    boolean existsBySlug(String slug);
+
     Optional<Article> findBySlugAndDeletedAtIsNull(String slug);
 
     Optional<Article> findByIdAndDeletedAtIsNull(UUID id);
