@@ -11,6 +11,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   LogOut,
+  Rocket,
   Sparkles,
   UserRound,
 } from 'lucide-react';
@@ -29,6 +30,7 @@ const NAV = [
   { href: '/dashboard/skills', label: 'Skills', icon: Sparkles },
   { href: '/dashboard/achievements', label: 'Achievements', icon: Award },
   { href: '/dashboard/certifications', label: 'Certifications', icon: BadgeCheck },
+  { href: '/dashboard/publish', label: 'Publishing', icon: Rocket },
 ];
 
 export function AppShell({ title, children }: { title: string; children: ReactNode }) {
@@ -94,7 +96,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
         <header className="topbar">
           <span className="topbar-title">{title}</span>
           <div className="topbar-user">
-            <span className="topbar-meta">Draft · not published</span>
+            <span className="topbar-meta">@{user.username}</span>
             <span className="avatar" aria-hidden>
               {initials}
             </span>
