@@ -88,6 +88,18 @@ Never more than two families on a screen. Numbers in tables and stat blocks use
 - Empty states are designed, not blank panels: one line of explanation, one primary action.
 - Charts: no fabricated series. If data is missing, show the empty state, not a demo line.
 
+## 5a. Templates are the design system's second axis
+
+Two templates ship, and they are deliberately not variations of one layout:
+
+- **reference** — the original: dark ink canvas, one accent, Inter + JetBrains Mono, cards.
+- **editorial** — warm near-black canvas, `Instrument Serif` display type, hairline rules, a
+  numbered section index and a two-column reading rhythm. No cards at all.
+
+A new `--font-display` token carries the serif, and it is used only by the editorial template —
+the dashboard and the reference template stay on Inter. Adding a template means a component plus a
+catalogue entry, not a new stylesheet fork.
+
 ## 6a. Where the tokens live now
 
 `web/app/globals.css` (the Next.js dashboard) carries the same primitives — `--brand #5E5CE6`,

@@ -121,6 +121,21 @@ public list above.
 `GET /api/public/portfolios/{username}` is cached for five minutes (`Cache-Control: public`); the
 preview response is explicitly `no-store`.
 
+## 3c. Templates and media (Phase 5)
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/api/public/templates` | public — templates the running app can render |
+| GET | `/api/v1/me/template` | authenticated |
+| PUT | `/api/v1/me/template` | authenticated, body `{ "slug": "editorial" }` |
+| POST | `/api/v1/me/media` | authenticated, multipart `file` + optional `kind` |
+| GET | `/api/v1/me/media` | authenticated |
+| DELETE | `/api/v1/me/media/{id}` | authenticated, owner only |
+| GET | `/api/public/media/{id}` | public — immutable, cached for a year |
+
+Uploads accept PNG, JPEG and WebP up to 5 MB, decided by the file's magic bytes and confirmed by
+decoding it. An unknown template slug is a 400, not a silent fallback.
+
 ## 4. Admin endpoints (`/api/admin/**`)
 
 | Area | Endpoints |

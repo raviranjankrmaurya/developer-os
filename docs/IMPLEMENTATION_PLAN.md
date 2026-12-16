@@ -204,7 +204,39 @@ tried to build JPA repositories and an auditing metamodel it had no database for
    `noindex` for unpublished portfolios.
 3. Redis + CDN caching with per-user keys and invalidation on publish.
 
-## Phase 5 — Templates and media  (~2–3 weeks)
+## Phase 5 — Templates and media  — DONE on `feature/phase5-templates-media`
+
+**Templates.** A template is metadata in the database plus a component that ships with the
+application. Both must agree: `TemplateRegistry` holds the slugs the running frontend can render,
+so a row alone can never make an unknown template selectable, and no template ever carries code
+supplied by a user or a seller.
+
+| # | Item |
+|---|---|
+| 1 | `templates`, `user_template_preferences` — V12, plus a code-side catalogue inserted at startup so a Hibernate-managed database has a populated picker too |
+| 2 | `GET /api/public/templates`, `GET/PUT /api/v1/me/template` |
+| 3 | Two real templates: **reference** (the original design) and **editorial** (serif display, ruled sections, warm canvas) |
+| 4 | The snapshot carries `templateSlug`, so a published page keeps the template it was published with until the owner publishes again |
+| 5 | `/dashboard/design` picker, and `components/portfolio/index.tsx` as the rendering side of the registry |
+
+**Media.** Uploads go through a storage port with a filesystem default, so the feature works with
+no external account; pointing it at S3/R2/Cloudinary is a bean, not a rewrite.
+
+| # | Item |
+|---|---|
+| 6 | `media_assets` — V12. Bytes never go in the database |
+| 7 | `POST /api/v1/me/media` (multipart), `GET /api/v1/me/media`, `DELETE /api/v1/me/media/{id}`, `GET /api/public/media/{id}` |
+| 8 | Validation by magic bytes rather than the declared content type, `ImageIO` dimension check, 5 MB cap, per-owner storage keys |
+| 9 | Profile photo upload in the dashboard, filling `avatarUrl` from the returned asset |
+
+Deferred to Phase 6+, deliberately:
+
+- Paid templates. `templates.price_cents` exists and is rendered as "Free"; entitlements need
+  billing.
+- Thumbnail generation and image optimisation: the original bytes are served as uploaded.
+- A media library screen (list/browse/delete); the API exists, the avatar flow is the first user.
+
+## Phase 5 (original estimate)
 
 1. Template registry as trusted application components (no user-supplied JS, per spec).
 2. Template versions, compatibility flags, preview, pricing metadata.

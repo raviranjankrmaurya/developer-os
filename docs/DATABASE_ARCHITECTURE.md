@@ -97,6 +97,23 @@ draft edit cannot change what a visitor sees. Publications are append-only: unpu
 portfolio status and keeps the history, so republishing produces version 2 rather than rewriting
 version 1.
 
+## 2c. Landed in V12 (Phase 5)
+
+```
+templates(id, slug UNIQUE, name, description, category, status, sort_order, price_cents,
+          current_version, …)
+user_template_preferences(id, user_id UNIQUE, template_id, …)
+media_assets(id, user_id, kind, storage_key, original_name, mime_type, bytes, width, height,
+             deleted_at, …)
+```
+
+`templates` is seeded both by the migration and, for a Hibernate-managed schema, by
+`TemplateServiceImpl.ensureCatalog()` at startup — otherwise a deployment without Flyway would
+render an empty template picker.
+
+Media rows hold metadata only; the bytes live in storage. Deleting an asset is a soft delete plus
+an immediate file removal, so the audit trail survives while the file is gone.
+
 ## 3. Target schema (Phase 3+)
 
 New tables:

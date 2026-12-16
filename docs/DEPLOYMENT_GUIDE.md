@@ -128,6 +128,20 @@ The dashboard app serves the public portfolios, so `web/` needs two more variabl
 build never depends on the API being up. `sitemap.xml` and `robots.txt` are generated per request
 from `/api/public/portfolios/sitemap`.
 
+## 4e. Media storage
+
+The default is local disk (`APP_MEDIA_ROOT`, default `./data/media`), which is enough for a single
+instance and for development. **A multi-instance deployment must use object storage** — a file
+written on one Render instance is not visible to another, and the local directory does not survive
+a redeploy on most platforms.
+
+To switch, register another `MediaStorage` bean (S3, R2, Cloudinary). Nothing above that interface
+knows where the bytes live: the service stores a key and the public route streams the object.
+
+Multipart limits are set in `application.yml` (`max-file-size: 5MB`, `max-request-size: 6MB`); the
+service enforces the same cap independently, so raising the framework limit does not raise the
+product limit.
+
 ## 5. Health, readiness, liveness
 
 Spring Actuator is present. In `prod` only `health` is exposed, with details hidden, and probes are
