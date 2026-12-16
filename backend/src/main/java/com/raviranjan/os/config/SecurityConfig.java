@@ -73,6 +73,22 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            // Response hardening. The API answers JSON, so the policy can be strict: nothing should
+            // be loaded, framed or sniffed from an API response.
+            .headers(headers -> headers
+                    .contentTypeOptions(org.springframework.security.config.Customizer.withDefaults())
+                    .frameOptions(frame -> frame.deny())
+                    .referrerPolicy(referrer -> referrer.policy(
+                            org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter
+                                    .ReferrerPolicy.NO_REFERRER))
+                    .httpStrictTransportSecurity(hsts -> hsts
+                            .includeSubDomains(true)
+                            .maxAgeInSeconds(31_536_000))
+                    .contentSecurityPolicy(csp -> csp.policyDirectives(
+                            "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"))
+                    // Last in the chain: this one returns its own config type, not the headers one.
+                    .permissionsPolicy(permissions -> permissions.policy(
+                            "camera=(), microphone=(), geolocation=(), payment=()")))
             .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .authorizeHttpRequests(auth -> {
                 // Administrative actions that live under an otherwise public path prefix.
