@@ -16,6 +16,7 @@ import com.raviranjan.os.mapper.SkillMapper;
 import com.raviranjan.os.repository.*;
 import com.raviranjan.os.security.JwtTokenProvider;
 import com.raviranjan.os.service.PortfolioPublishingService;
+import com.raviranjan.os.service.TemplateService;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
@@ -44,6 +45,7 @@ public class PortfolioPublishingServiceImpl implements PortfolioPublishingServic
     private final CareerMapper careerMapper;
     private final SkillMapper skillMapper;
     private final JwtTokenProvider tokenProvider;
+    private final TemplateService templateService;
     private final ObjectMapper objectMapper;
 
     public PortfolioPublishingServiceImpl(UserRepository userRepository,
@@ -60,6 +62,7 @@ public class PortfolioPublishingServiceImpl implements PortfolioPublishingServic
                                           CareerMapper careerMapper,
                                           SkillMapper skillMapper,
                                           JwtTokenProvider tokenProvider,
+                                          TemplateService templateService,
                                           ObjectMapper objectMapper) {
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
@@ -75,6 +78,7 @@ public class PortfolioPublishingServiceImpl implements PortfolioPublishingServic
         this.careerMapper = careerMapper;
         this.skillMapper = skillMapper;
         this.tokenProvider = tokenProvider;
+        this.templateService = templateService;
         this.objectMapper = objectMapper;
     }
 
@@ -208,6 +212,7 @@ public class PortfolioPublishingServiceImpl implements PortfolioPublishingServic
         snapshot.setDisplayName(owner.getDisplayName());
         snapshot.setVersion(version);
         snapshot.setGeneratedAt(Instant.now());
+        snapshot.setTemplateSlug(templateService.currentSlug(owner.getId()));
 
         profileRepository.findByUserId(owner.getId()).ifPresent(profile -> {
             snapshot.setFullName(profile.getFullName());

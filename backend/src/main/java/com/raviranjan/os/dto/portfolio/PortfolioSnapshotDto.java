@@ -36,6 +36,7 @@ public class PortfolioSnapshotDto {
     private List<SkillDto> skills;
     private List<AchievementDto> achievements;
     private List<CertificationDto> certifications;
+    private String templateSlug;
     private Instant generatedAt;
     private int version;
 
@@ -92,6 +93,9 @@ public class PortfolioSnapshotDto {
 
     public List<CertificationDto> getCertifications() { return certifications; }
     public void setCertifications(List<CertificationDto> certifications) { this.certifications = certifications; }
+
+    public String getTemplateSlug() { return templateSlug; }
+    public void setTemplateSlug(String templateSlug) { this.templateSlug = templateSlug; }
 
     public Instant getGeneratedAt() { return generatedAt; }
     public void setGeneratedAt(Instant generatedAt) { this.generatedAt = generatedAt; }
