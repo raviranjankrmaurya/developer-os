@@ -53,9 +53,25 @@ docker compose up --build -d
 4. Push this repository to your Hugging Face Space git remote or connect your GitHub repo.
 5. Hugging Face builds the root `Dockerfile` and runs it on port 7860 with 16 GB RAM!
 
-## 3. Default Credentials & Stealth Admin Access
+## 3. Administrator Account
 
-* **Secret Shortcut Trigger**: Press **`Ctrl + Shift + A`** anywhere on the public website (or tap top-left 'R' logo 3 times on mobile).
-* **Default Username**: `raviranjankr` (or `raviranjan`)
-* **Default Password**: `Admin@123456`
-* **Assigned Role**: `ROLE_SUPER_ADMIN`
+There is no default account and no default password. The first `ROLE_SUPER_ADMIN` is created at
+startup only when you supply a bootstrap password:
+
+```bash
+ADMIN_BOOTSTRAP_USERNAME=admin
+ADMIN_BOOTSTRAP_PASSWORD='<a long random password>'
+ADMIN_BOOTSTRAP_EMAIL=you@example.com
+ADMIN_BOOTSTRAP_RECOVERY_EMAIL=you@example.com   # used by the credential-recovery OTP flow
+ADMIN_BOOTSTRAP_MOBILE=<your mobile number>
+```
+
+If `ADMIN_BOOTSTRAP_PASSWORD` is unset and the administrator table is empty, no account is created
+and the platform starts with no administrator. Existing administrators are never rewritten at
+startup: their password, e-mail, mobile number and active flag are left untouched.
+
+The admin panel is at `/admin`. The old `Ctrl + Shift + A` shortcut still opens it, but it grants
+nothing without valid credentials — access control is enforced on the API, not in the browser.
+
+JWT signing requires `JWT_SECRET` outside the `dev` profile; the application refuses to start with
+an empty or publicly known secret. See `docs/SECURITY_ARCHITECTURE.md`.

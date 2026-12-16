@@ -15,6 +15,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
@@ -30,13 +31,15 @@ import java.util.List;
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    /** Kill-switch: set APP_SECURITY_ENFORCE_ADMIN_AUTH=false only while debugging a login problem. */
-    @Value("${app.security.enforce-admin-auth:true}")
-    private boolean enforceAdminAuth;
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SecurityConfig.class);
 
-    /** Comma-separated list of allowed browser origins, e.g. https://oneaios.vercel.app. "*" = any origin. */
-    @Value("${app.cors.allowed-origins:*}")
+    /** Comma-separated list of allowed browser origins, e.g. https://oneaios.vercel.app. Empty = no cross-origin. */
+    @Value("${app.security.cors.allowed-origins:}")
     private String corsAllowedOrigins;
+
+    /** Active Spring profiles, used to refuse insecure configuration in production. */
+    @Value("${spring.profiles.active:}")
+    private String activeProfiles;
 
     private final CustomUserDetailsService userDetailsService;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -72,7 +75,13 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .authorizeHttpRequests(auth -> {
-                // Public & static endpoints
+                // Administrative actions that live under an otherwise public path prefix.
+                auth.requestMatchers(HttpMethod.POST, "/api/activity/sync").hasAnyRole("SUPER_ADMIN", "ADMIN");
+
+                // Session-bearing auth endpoints require a valid token.
+                auth.requestMatchers("/api/v1/auth/me", "/api/v1/auth/change-password").authenticated();
+
+                // Public site assets and the public read-only API.
                 auth.requestMatchers(
                     "/",
                     "/index.html",
@@ -107,13 +116,10 @@ public class SecurityConfig {
                     "/api/ai/**",
                     "/api/integrations/webhook/**"
                 ).permitAll();
-                // Admin API: a valid admin JWT is REQUIRED (it used to be permitAll)
-                if (enforceAdminAuth) {
-                    auth.requestMatchers("/api/admin/**").hasAnyRole("SUPER_ADMIN", "ADMIN");
-                } else {
-                    auth.requestMatchers("/api/admin/**").permitAll();
-                }
-                auth.anyRequest().permitAll();
+                // Admin API: a valid admin JWT is REQUIRED.
+                auth.requestMatchers("/api/admin/**").hasAnyRole("SUPER_ADMIN", "ADMIN");
+                // Deny by default: a new endpoint stays closed until it is listed above deliberately.
+                auth.anyRequest().authenticated();
             });
 
         http.authenticationProvider(authenticationProvider());
@@ -127,8 +133,16 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         List<String> origins = java.util.Arrays.stream(corsAllowedOrigins.split(","))
                 .map(String::trim).filter(o -> !o.isEmpty()).toList();
-        boolean wildcard = origins.isEmpty() || origins.contains("*");
-        configuration.setAllowedOriginPatterns(wildcard ? List.of("*") : origins);
+        boolean wildcard = origins.contains("*");
+        if (wildcard && activeProfiles != null && activeProfiles.contains("prod")) {
+            throw new IllegalStateException("SECURITY: app.security.cors.allowed-origins must list explicit origins "
+                    + "in production. A wildcard origin is not allowed.");
+        }
+        if (wildcard) {
+            log.warn("SECURITY: CORS is open to every origin. Set APP_CORS_ALLOWED_ORIGINS to your site's origin.");
+        }
+        // No configured origin means no browser cross-origin access at all.
+        configuration.setAllowedOriginPatterns(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         // Auth uses a Bearer header, not cookies, so credentials are only needed for an explicit origin list.

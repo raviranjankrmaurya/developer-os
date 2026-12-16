@@ -19,25 +19,38 @@ public class JwtTokenProvider {
 
     private static final Logger log = LoggerFactory.getLogger(JwtTokenProvider.class);
 
+    /** Committed to a public repository: anyone can forge tokens while this value signs them. */
+    private static final String KNOWN_DEFAULT_SECRET =
+            "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970";
+
     private final SecretKey key;
     private final long jwtExpirationMs;
     private final long refreshExpirationMs;
 
     public JwtTokenProvider(
-            @Value("${app.jwt.secret:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}") String secret,
+            @Value("${app.jwt.secret:}") String secret,
             @Value("${app.jwt.expiration-ms:86400000}") long jwtExpirationMs,
             @Value("${app.jwt.refresh-expiration-ms:604800000}") long refreshExpirationMs,
-            @Value("${app.security.require-custom-jwt-secret:false}") boolean requireCustomSecret
+            @Value("${app.security.allow-default-jwt-secret:false}") boolean allowDefaultSecret
     ) {
-        // The default below is committed in a public repository, so anybody can forge admin tokens while it is in use.
-        if ("404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970".equals(secret)) {
-            String message = "SECURITY: app.jwt.secret is the publicly known default value. Set the JWT_SECRET environment "
-                    + "variable to a long random string (e.g. `openssl rand -base64 48`).";
-            if (requireCustomSecret) {
+        this.jwtExpirationMs = jwtExpirationMs;
+        this.refreshExpirationMs = refreshExpirationMs;
+
+        if (secret == null || secret.isBlank() || KNOWN_DEFAULT_SECRET.equals(secret)) {
+            String message = "SECURITY: app.jwt.secret is missing or is the publicly known default value. "
+                    + "Set the JWT_SECRET environment variable to a long random string "
+                    + "(e.g. `openssl rand -base64 48`).";
+            if (!allowDefaultSecret) {
                 throw new IllegalStateException(message);
             }
-            log.error(message);
+            log.warn("{} The development profile allows this, so an ephemeral signing key is generated "
+                    + "and every token becomes invalid when the application restarts.", message);
+            byte[] ephemeral = new byte[32];
+            new java.security.SecureRandom().nextBytes(ephemeral);
+            this.key = Keys.hmacShaKeyFor(ephemeral);
+            return;
         }
+
         byte[] keyBytes;
         try {
             keyBytes = Decoders.BASE64.decode(secret);
@@ -50,12 +63,10 @@ public class JwtTokenProvider {
                 keyBytes = java.security.MessageDigest.getInstance("SHA-256")
                         .digest(secret.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             } catch (Exception ex) {
-                keyBytes = "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                throw new IllegalStateException("Unable to derive a JWT signing key from JWT_SECRET", ex);
             }
         }
         this.key = Keys.hmacShaKeyFor(keyBytes);
-        this.jwtExpirationMs = jwtExpirationMs;
-        this.refreshExpirationMs = refreshExpirationMs;
     }
 
     public String generateAccessToken(Authentication authentication) {

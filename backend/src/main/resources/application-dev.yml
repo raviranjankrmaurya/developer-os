@@ -1,0 +1,15 @@
+# Local development only. Never activate this profile in production.
+app:
+  security:
+    allow-default-jwt-secret: true
+
+spring:
+  flyway:
+    enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+logging:
+  level:
+    com.raviranjan.os: INFO

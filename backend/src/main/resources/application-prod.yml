@@ -1,0 +1,33 @@
+# Production profile. Activate with SPRING_PROFILES_ACTIVE=prod.
+# Startup fails fast when a required security setting is missing.
+app:
+  security:
+    allow-default-jwt-secret: false
+
+spring:
+  datasource:
+    # No localhost fallback in production: an unset URL must fail, not silently point at a container.
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    baseline-on-migrate: true
+    baseline-version: 0
+  cache:
+    type: redis
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
