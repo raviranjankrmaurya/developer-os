@@ -16,6 +16,7 @@ public class ProjectUpdateRequest {
     @Size(max = 150)
     private String slug;
 
+    @Size(max = 500)
     private String shortSummary;
     private String fullDescription;
     private String problemStatement;

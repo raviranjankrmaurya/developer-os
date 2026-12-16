@@ -18,7 +18,10 @@ public class ProjectCreateRequest {
     @Size(max = 150)
     private String slug;
 
+    @NotBlank(message = "A short summary is required")
+    @Size(max = 500)
     private String shortSummary;
+    @NotBlank(message = "A full description is required")
     private String fullDescription;
     private String problemStatement;
     private String solutionOverview;
